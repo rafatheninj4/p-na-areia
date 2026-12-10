@@ -26,7 +26,7 @@ namespace PeNaAreia.Gameplay
         public bool IsLive { get; private set; }
 
         public event Action<BallEvent, Vector3> BallEventRaised;
-        public event Action<int, TouchType, float> Touched;
+        public event Action<int, TouchKind, float> Touched;
 
         BallState state;
         bool hasPrediction;
@@ -67,7 +67,7 @@ namespace PeNaAreia.Gameplay
         }
 
         /// <summary>Um atleta tocou na bola.</summary>
-        public void ApplyTouch(int playerId, TouchType type, float quality, Vector3 velocity, Vector3 spin)
+        public void ApplyTouch(int playerId, TouchKind type, float quality, Vector3 velocity, Vector3 spin)
         {
             IsHeld = false;
             IsLive = true;
