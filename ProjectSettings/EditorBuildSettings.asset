@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Partida2x2.unity
+    guid: da08d133a137b42498bba8d6a4c6c94c
+  - enabled: 1
     path: Assets/Scenes/Treino.unity
     guid: b3c45e7d70b0ff14aa3a51d198cc21db
   m_configObjects: {}
