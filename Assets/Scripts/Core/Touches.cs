@@ -33,7 +33,8 @@ namespace PeNaAreia.Core
                 case TouchKind.Dominio:
                     return new TouchProfile { minHeight = 0.2f, maxHeight = 1.6f, idealHeight = 1.1f, apexAbove = 1.6f, maxError = 0.9f };
                 case TouchKind.Levantamento:
-                    return new TouchProfile { minHeight = 0.1f, maxHeight = 1.3f, idealHeight = 0.6f, apexAbove = 2.8f, maxError = 1.2f };
+                    // Janela larga (do pé até o peito) e erro pequeno: levantar tem que ser fácil.
+                    return new TouchProfile { minHeight = 0f, maxHeight = 1.9f, idealHeight = 0.8f, apexAbove = 2.8f, maxError = 0.5f };
                 case TouchKind.Cabecada:
                     return new TouchProfile { minHeight = 1.45f, maxHeight = 2.3f, idealHeight = 1.85f, apexAbove = 1.0f, maxError = 1.6f };
                 case TouchKind.Ataque:
@@ -78,12 +79,23 @@ namespace PeNaAreia.Core
     /// <summary>Decide para onde cada toque manda a bola.</summary>
     public static class TouchPlanner
     {
+        /// <summary>Distância da rede (m) onde o levantamento deixa a bola para o ataque.</summary>
+        public const float SetDistanceFromNet = 1.3f;
+
         /// <summary>
         /// side: lado de quem toca (-1 ou +1). aim: direcional (x = eixo x do mundo, y = eixo z).
         /// power: força do saque (0 a 1), ignorada nos outros toques.
         /// groundY: altura do centro da bola quando ela está na areia (o raio).
         /// </summary>
         public static Vector3 Target(TouchKind type, int side, Vector3 playerFeet, Vector2 aim, float power, float groundY)
+            => Target(type, side, playerFeet, aim, power, groundY, null);
+
+        /// <summary>
+        /// Com parceiro (partida 2x2) o domínio e o levantamento já miram nele:
+        /// o domínio vai para o parceiro e o levantamento cai na frente da rede, na altura (z) do parceiro.
+        /// A direção só ajusta um pouco.
+        /// </summary>
+        public static Vector3 Target(TouchKind type, int side, Vector3 playerFeet, Vector2 aim, float power, float groundY, Vector3? partnerFeet)
         {
             float toNet = -side;                 // direção em x que aponta para o adversário
             float depth = Mathf.Clamp(aim.x * toNet, -1f, 1f); // empurrar para o adversário = mais fundo
@@ -92,6 +104,19 @@ namespace PeNaAreia.Core
 
             switch (type)
             {
+                case TouchKind.Dominio when partnerFeet.HasValue:
+                {
+                    Vector3 mate = partnerFeet.Value;
+                    float x = mate.x + toNet * 0.4f;
+                    float z = mate.z + lateral * 0.5f;
+                    return new Vector3(OwnSideX(x, side), passHeight, ClampZ(z, 0.3f));
+                }
+                case TouchKind.Levantamento when partnerFeet.HasValue:
+                {
+                    float x = side * (SetDistanceFromNet - 0.3f * depth);
+                    float z = partnerFeet.Value.z + lateral * 1.0f;
+                    return new Vector3(x, passHeight, ClampZ(z, 0.6f));
+                }
                 case TouchKind.Dominio:
                 {
                     float x = playerFeet.x + toNet * 0.6f;
@@ -100,8 +125,8 @@ namespace PeNaAreia.Core
                 }
                 case TouchKind.Levantamento:
                 {
-                    float x = side * 1.2f;
-                    float z = playerFeet.z + lateral * 2f;
+                    float x = side * SetDistanceFromNet;
+                    float z = playerFeet.z + lateral * 1.2f;
                     return new Vector3(x, passHeight, ClampZ(z, 0.5f));
                 }
                 case TouchKind.Cabecada:

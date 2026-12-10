@@ -9,18 +9,109 @@ namespace PeNaAreia.EditorTools
 {
     /// <summary>
     /// Monta a cena de treino só com formas simples (cubos, esferas, cápsulas),
-    /// para ninguém precisar montar nada à mão. Menu: Pé na Areia → Criar cena de treino.
+    /// para ninguém precisar montar nada à mão. Menu: Pé na Areia → Criar cena de treino / Criar cena de partida 2x2.
     /// </summary>
     public static class TrainingSceneBuilder
     {
         const string ScenePath = "Assets/Scenes/Treino.unity";
         const string MaterialFolder = "Assets/Materials";
 
+        const string MatchScenePath = "Assets/Scenes/Partida2x2.unity";
+
         [MenuItem("Pé na Areia/Criar cena de treino")]
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildTraining();
+        }
 
+        [MenuItem("Pé na Areia/Criar cena de partida 2x2")]
+        public static void BuildMatchMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildMatch();
+        }
+
+        /// <summary>Cria as duas cenas sem perguntar nada. Usado pela linha de comando (-executeMethod).</summary>
+        public static void BuildAll()
+        {
+            BuildTraining();
+            BuildMatch();
+            EditorSceneManager.OpenScene(MatchScenePath);
+        }
+
+        static void BuildTraining()
+        {
+            var scene = NewEnvironment(out BallBody ball);
+
+            AthleteController athlete = CreateAthlete("Atleta", new Vector3(-4f, 0.05f, 0f), GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f)), ball,
+                new AparenciaAtleta(CorpoBase.Masculino, 1, 0), new Color(0.95f, 0.45f, 0.15f));
+            CreateCamera(ball.transform, athlete.transform);
+
+            var trainingGo = new GameObject("ModoTreino");
+            var training = trainingGo.AddComponent<TrainingMode>();
+            training.athlete = athlete;
+            training.ball = ball;
+
+            Save(scene, ScenePath);
+            Debug.Log("Pé na Areia: cena de treino criada em " + ScenePath + ". Aperte Play!");
+        }
+
+        static void BuildMatch()
+        {
+            var scene = NewEnvironment(out BallBody ball);
+
+            Material blue = GetMaterial("TimeAzul", new Color(0.2f, 0.45f, 0.95f));
+            Material red = GetMaterial("TimeVermelho", new Color(0.9f, 0.25f, 0.2f));
+            string[] names = { "Azul1", "Azul2", "Vermelho1", "Vermelho2" };
+            Vector3[] spots =
+            {
+                new Vector3(-5.5f, 0.05f, -2.2f), new Vector3(-5.5f, 0.05f, 2.2f),
+                new Vector3(5.5f, 0.05f, -2.2f), new Vector3(5.5f, 0.05f, 2.2f),
+            };
+
+            // Visual de cada atleta: corpo, cabelo (ID do catálogo) e tom de pele. A cor do uniforme é a da dupla.
+            AparenciaAtleta[] looks =
+            {
+                new AparenciaAtleta(CorpoBase.Masculino, 1, 0), new AparenciaAtleta(CorpoBase.Feminino, 2, 2),
+                new AparenciaAtleta(CorpoBase.Masculino, 7, 3), new AparenciaAtleta(CorpoBase.Feminino, 6, 6),
+            };
+            Color[] teamColors = { new Color(0.15f, 0.4f, 0.95f), new Color(0.92f, 0.22f, 0.18f) };
+
+            var athletes = new AthleteController[4];
+            for (int i = 0; i < 4; i++)
+            {
+                athletes[i] = CreateAthlete(names[i], spots[i], i < 2 ? blue : red, ball, looks[i], teamColors[i / 2]);
+                athletes[i].playerId = i;
+                athletes[i].team = i / 2;
+                athletes[i].randomSeed = 1234 + i * 31;
+                athletes[i].gameObject.AddComponent<BotBrain>();
+            }
+
+            BroadcastCamera cam = CreateCamera(ball.transform, athletes[0].transform);
+
+            // Seta amarela em cima de quem você controla
+            var indicator = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            indicator.name = "VoceControla";
+            Object.DestroyImmediate(indicator.GetComponent<Collider>());
+            indicator.transform.localScale = new Vector3(0.35f, 0.06f, 0.35f);
+            indicator.GetComponent<Renderer>().sharedMaterial = GetMaterial("Indicador", new Color(1f, 0.9f, 0.1f));
+
+            var matchGo = new GameObject("ModoPartida");
+            var match = matchGo.AddComponent<MatchMode>();
+            match.athletes = athletes;
+            match.ball = ball;
+            match.broadcastCamera = cam;
+            match.controlIndicator = indicator.transform;
+            foreach (AthleteController a in athletes) a.GetComponent<BotBrain>().match = match;
+
+            Save(scene, MatchScenePath);
+            Debug.Log("Pé na Areia: cena da partida 2x2 criada em " + MatchScenePath + ". Aperte Play!");
+        }
+
+        /// <summary>Cena nova com luz, areia, linhas, rede e bola.</summary>
+        static UnityEngine.SceneManagement.Scene NewEnvironment(out BallBody ball)
+        {
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory(MaterialFolder);
 
@@ -30,7 +121,6 @@ namespace PeNaAreia.EditorTools
             Material line = GetMaterial("Linha", new Color(0.15f, 0.35f, 0.9f));
             Material net = GetMaterial("Rede", new Color(0.1f, 0.1f, 0.1f));
             Material post = GetMaterial("Poste", new Color(0.85f, 0.85f, 0.85f));
-            Material skin = GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f));
             Material ballMat = GetMaterial("Bola", new Color(1f, 0.92f, 0.1f));
             Material marker = GetMaterial("Marca", new Color(0.2f, 0.2f, 0.2f));
 
@@ -42,6 +132,7 @@ namespace PeNaAreia.EditorTools
             light.intensity = 1.2f;
             light.shadows = LightShadows.Soft;
             lightGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+            CenarioPraiaBuilder.Montar(light); // praia do Rio ao pôr do sol (troque o horário no componente do Sol)
 
             // Areia (o CharacterController pisa neste collider)
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -61,7 +152,7 @@ namespace PeNaAreia.EditorTools
             ballGo.transform.localScale = Vector3.one * diameter;
             ballGo.transform.position = new Vector3(4f, 1.5f, 0f);
             ballGo.GetComponent<Renderer>().sharedMaterial = ballMat;
-            var ball = ballGo.AddComponent<BallBody>();
+            ball = ballGo.AddComponent<BallBody>();
             ball.visual = ballGo.transform;
 
             var markerGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -71,10 +162,15 @@ namespace PeNaAreia.EditorTools
             markerGo.GetComponent<Renderer>().sharedMaterial = marker;
             ball.landingMarker = markerGo.transform;
 
-            // Atleta
-            var athleteGo = new GameObject("Atleta");
-            athleteGo.transform.position = new Vector3(-4f, 0.05f, 0f);
-            athleteGo.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            return scene;
+        }
+
+        static AthleteController CreateAthlete(string name, Vector3 position, Material skin, BallBody ball,
+            AparenciaAtleta look, Color uniformColor)
+        {
+            var athleteGo = new GameObject(name);
+            athleteGo.transform.position = position;
+            athleteGo.transform.rotation = Quaternion.LookRotation(new Vector3(position.x < 0f ? 1f : -1f, 0f, 0f));
             var cc = athleteGo.AddComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.3f;
@@ -99,7 +195,18 @@ namespace PeNaAreia.EditorTools
             var athlete = athleteGo.AddComponent<AthleteController>();
             athlete.ball = ball;
 
-            // Câmera de TV
+            // Atleta 3D: a cápsula fica como reserva e some quando o modelo carrega.
+            var visual = athleteGo.AddComponent<PeNaAreia.Visual.AtletaVisual>();
+            visual.catalogo = CatalogoAtletasBuilder.Atualizar();
+            visual.aparencia = look;
+            visual.corUniforme = uniformColor;
+            visual.esconderAoMontar = new[] { body, head };
+            athleteGo.AddComponent<PeNaAreia.Visual.AtletaAnimacao>();
+            return athlete;
+        }
+
+        static BroadcastCamera CreateCamera(Transform ball, Transform athlete)
+        {
             var camGo = new GameObject("CameraTV");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
@@ -108,20 +215,21 @@ namespace PeNaAreia.EditorTools
             cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
             camGo.AddComponent<AudioListener>();
             var broadcast = camGo.AddComponent<BroadcastCamera>();
-            broadcast.ball = ballGo.transform;
-            broadcast.athlete = athleteGo.transform;
+            broadcast.ball = ball;
+            broadcast.athlete = athlete;
             camGo.transform.position = new Vector3(0f, 6.5f, -15.5f);
             camGo.transform.LookAt(new Vector3(0f, 1.4f, 0f));
+            Object.FindAnyObjectByType<PeNaAreia.Visual.IluminacaoPraia>()?.Aplicar(); // céu de pôr do sol na câmera
+            return broadcast;
+        }
 
-            // Modo treino
-            var trainingGo = new GameObject("ModoTreino");
-            var training = trainingGo.AddComponent<TrainingMode>();
-            training.athlete = athlete;
-            training.ball = ball;
-
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("Pé na Areia: cena de treino criada em " + ScenePath + ". Aperte Play!");
+        static void Save(UnityEngine.SceneManagement.Scene scene, string path)
+        {
+            EditorSceneManager.SaveScene(scene, path);
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
+            foreach (string p in new[] { MatchScenePath, ScenePath })
+                if (File.Exists(p)) scenes.Add(new EditorBuildSettingsScene(p, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
         }
 
         static void BuildCourtLines(Material material)
