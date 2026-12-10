@@ -1,4 +1,5 @@
 using PeNaAreia.Core;
+using PeNaAreia.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,7 +9,7 @@ namespace PeNaAreia.Gameplay
     /// Modo treino da Fase 1. Duas variações:
     ///   Recepção: um lançador joga a bola do outro lado; domine, levante e ataque.
     ///   Saque:    treine o saque com a barra de força.
-    /// R / Start troca de variação. Backspace / Select recomeça a jogada.
+    /// R / direcional para cima troca de variação. Backspace / Select recomeça a jogada.
     /// </summary>
     public class TrainingMode : MonoBehaviour
     {
@@ -45,7 +46,7 @@ namespace PeNaAreia.Gameplay
 
             toggleModeAction = new InputAction("TrocarModo", InputActionType.Button);
             toggleModeAction.AddBinding("<Keyboard>/r");
-            toggleModeAction.AddBinding("<Gamepad>/start");
+            toggleModeAction.AddBinding("<Gamepad>/dpad/up"); // Start é a pausa
             restartAction = new InputAction("Recomecar", InputActionType.Button);
             restartAction.AddBinding("<Keyboard>/backspace");
             restartAction.AddBinding("<Gamepad>/select");
@@ -210,6 +211,7 @@ namespace PeNaAreia.Gameplay
 
         void OnGUI()
         {
+            if (UiState.HudHidden) return;
             if (boxStyle == null)
             {
                 boxStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 18, padding = new RectOffset(12, 12, 10, 10) };
@@ -230,8 +232,9 @@ namespace PeNaAreia.Gameplay
 
             GUI.Label(new Rect(0, 40, Screen.width, 50), message, bigStyle);
 
-            GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
-                "Mover: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Modo: R/Start · Recomeçar: Backspace");
+            if (GameSettings.ShowControlHints)
+                GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
+                "Mover: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Modo: R/direcional cima · Recomeçar: Backspace");
         }
 
         static void DrawBar(Rect rect, float value, string label)

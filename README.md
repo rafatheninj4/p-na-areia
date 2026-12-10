@@ -33,6 +33,19 @@ O que já existe:
   No ataque, aperte Espaço/B cedo: ele se posiciona e pula na hora certa.
 - **Levantamento automático (T / Select):** se quiser, o parceiro levanta sozinho e você só domina e ataca.
 
+## Menus (UI Toolkit)
+
+- **Menu principal** (cena `Menu`): Jogar, Treino, Meu Atleta (em breve), Configurações, Sair. A interface é criada por código
+  (`Assets/Scripts/UI`), então não há nada para montar no editor.
+- **Jogar:** pontos por set (15/18/21), 1 set ou melhor de 3, dificuldade dos bots, parceiro levanta sozinho. Sala privada e Ranqueado aparecem como "em breve".
+- **Configurações** em abas (Q/E ou LB/RB): Jogo, Vídeo, Áudio e Controles (só leitura por enquanto). Ficam salvas sozinhas.
+- **Pausa** (Esc ou Start) no treino e na partida: Continuar, Configurações, Reiniciar, Voltar ao menu.
+- **Fim de partida:** resultado com Revanche ou Voltar ao menu.
+- Navegação por teclado (setas/WASD, Enter, Esc) e gamepad (direcional, A, B). Mouse ainda não.
+- No treino, trocar de modo agora é R / direcional para cima (o Start virou pausa).
+
+Para testar: **Pé na Areia → Criar cena do menu** (ou "Criar todas as cenas" pela linha de comando), abra `Assets/Scenes/Menu` e aperte Play.
+
 ## Como abrir
 
 1. Instale o **Unity Hub** e o **Unity 6000.7.0f1** (a versão está em `ProjectSettings/ProjectVersion.txt`).
@@ -53,7 +66,8 @@ Se uma cena sumir ou quebrar, recrie com o menu **Pé na Areia → Criar cena de
 | Levantar | K | X |
 | Cabecear | L | Y |
 | Atacar (pula perto da rede) / Sacar (segure e solte) | Espaço | B |
-| Treino: trocar entre recepção e saque | R | Start |
+| Treino: trocar entre recepção e saque | R | Direcional para cima |
+| Pausar | Esc | Start |
 | Treino: recomeçar a jogada | Backspace | Select |
 | Partida: parceiro levanta sozinho (liga/desliga) | T | Select |
 | Partida: jogar de novo quando acabar | Enter | Start |
