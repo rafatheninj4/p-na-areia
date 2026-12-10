@@ -51,6 +51,7 @@ ATLETAS = [
         "roupas": ["Wolgade female top 01", "Wolgade female panties 01"],
         "cor_uniforme": (0.95, 0.75, 0.05, 1.0),
         "olhos": "brownlight",
+        "afastar_sunga": True,
         "cabelos": ["Ponytail01", "Braid01", "Bob02", "Afro01"],
     },
 ]
@@ -96,7 +97,7 @@ def material_liso(obj, cor):
 
 
 def esconder_sob_roupa(corpo, roupas):
-    """Afasta a sunga 4 mm do corpo masculino, para a pele não atravessar o tecido."""
+    """Afasta a parte de baixo do uniforme 4 mm do corpo, para a pele não atravessar o tecido."""
     for r in roupas:
         ativar(r)
         bpy.ops.object.mode_set(mode="EDIT")
