@@ -1,6 +1,7 @@
 using System.IO;
 using PeNaAreia.Core;
 using PeNaAreia.Gameplay;
+using PeNaAreia.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace PeNaAreia.EditorTools
 {
     /// <summary>
     /// Monta a cena de treino só com formas simples (cubos, esferas, cápsulas),
-    /// para ninguém precisar montar nada à mão. Menu: Pé na Areia → Criar cena de treino / Criar cena de partida 2x2.
+    /// para ninguém precisar montar nada à mão. Menu: Pé na Areia → Criar cena de treino / de partida 2x2 / do menu.
     /// </summary>
     public static class TrainingSceneBuilder
     {
@@ -17,6 +18,7 @@ namespace PeNaAreia.EditorTools
         const string MaterialFolder = "Assets/Materials";
 
         const string MatchScenePath = "Assets/Scenes/Partida2x2.unity";
+        const string MenuScenePath = "Assets/Scenes/Menu.unity";
 
         [MenuItem("Pé na Areia/Criar cena de treino")]
         public static void Build()
@@ -32,12 +34,40 @@ namespace PeNaAreia.EditorTools
             BuildMatch();
         }
 
-        /// <summary>Cria as duas cenas sem perguntar nada. Usado pela linha de comando (-executeMethod).</summary>
+        [MenuItem("Pé na Areia/Criar cena do menu")]
+        public static void BuildMenuMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            BuildMenu();
+        }
+
+        /// <summary>Cria todas as cenas sem perguntar nada. Usado pela linha de comando (-executeMethod).</summary>
         public static void BuildAll()
         {
             BuildTraining();
             BuildMatch();
-            EditorSceneManager.OpenScene(MatchScenePath);
+            BuildMenu();
+            EditorSceneManager.OpenScene(MenuScenePath);
+        }
+
+        /// <summary>Menu principal: a quadra vazia com uma câmera girando devagar. A interface nasce por código (GameFlow).</summary>
+        static void BuildMenu()
+        {
+            var scene = NewEnvironment(out BallBody ball);
+            Object.DestroyImmediate(ball.landingMarker.gameObject);
+            Object.DestroyImmediate(ball.gameObject);
+
+            var camGo = new GameObject("CameraMenu");
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 45f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.98f, 0.72f, 0.5f);
+            camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<MenuCameraOrbit>();
+
+            Save(scene, MenuScenePath);
+            Debug.Log("Pé na Areia: cena do menu criada em " + MenuScenePath + ". Aperte Play!");
         }
 
         static void BuildTraining()
@@ -207,7 +237,7 @@ namespace PeNaAreia.EditorTools
         {
             EditorSceneManager.SaveScene(scene, path);
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (string p in new[] { MatchScenePath, ScenePath })
+            foreach (string p in new[] { MenuScenePath, MatchScenePath, ScenePath })
                 if (File.Exists(p)) scenes.Add(new EditorBuildSettingsScene(p, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }

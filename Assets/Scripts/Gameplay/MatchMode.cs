@@ -1,4 +1,5 @@
 using PeNaAreia.Core;
+using PeNaAreia.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -46,6 +47,14 @@ namespace PeNaAreia.Gameplay
 
         void Awake()
         {
+            // Regras escolhidas no menu "Jogar" (se a cena foi aberta direto no editor, valem as do Inspector)
+            if (MatchSetup.HasChosen)
+            {
+                config = MatchSetup.ToConfig();
+                botAccuracy = MatchSetup.BotAccuracy();
+                autoSet = MatchSetup.PartnerSetsAlone;
+            }
+
             if (!ball) ball = FindAnyObjectByType<BallBody>();
             if (!broadcastCamera) broadcastCamera = FindAnyObjectByType<BroadcastCamera>();
 
@@ -329,7 +338,7 @@ namespace PeNaAreia.Gameplay
 
         void OnGUI()
         {
-            if (score == null) return;
+            if (score == null || UiState.HudHidden) return;
             if (boxStyle == null)
             {
                 boxStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperCenter, fontSize = 20, richText = true, padding = new RectOffset(12, 12, 8, 8) };
@@ -364,7 +373,8 @@ namespace PeNaAreia.Gameplay
                 if (pending.Length > 0) GUI.Label(new Rect(16, 164, 400, 24), pending.Trim(' ', '·'));
             }
 
-            GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
+            if (GameSettings.ShowControlHints)
+                GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
                 "Mover/mirar: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Levantamento automático: T/Select");
         }
 
