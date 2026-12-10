@@ -135,7 +135,7 @@ namespace PeNaAreia.UI
             {
                 SetPaused(true);
                 router.Push(new PauseScreen());
-                router.Tick(input); // desenha já neste quadro
+                router.Draw(input); // só desenha: o Esc que abriu a pausa não pode fechá-la no mesmo quadro
                 return;
             }
 

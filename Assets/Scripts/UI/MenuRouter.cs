@@ -60,6 +60,12 @@ namespace PeNaAreia.UI
 
         public void Invalidate() => dirty = true;
 
+        /// <summary>Redesenha se algo mudou, sem processar a entrada (usado logo depois de abrir uma tela).</summary>
+        public void Draw(MenuInput input)
+        {
+            if (dirty || renderedPad != input.UsingGamepad) Render(input.UsingGamepad);
+        }
+
         /// <summary>Processa a entrada deste quadro na tela do topo e redesenha se algo mudou.</summary>
         public void Tick(MenuInput input)
         {
