@@ -22,6 +22,10 @@ namespace PeNaAreia.Gameplay
         public BallState State => state;
         public bool IsHeld { get; private set; }
 
+        /// <summary>Se existe previsão de onde a bola vai cair (bola em jogo).</summary>
+        public bool HasPrediction => IsLive && hasPrediction;
+        public Vector3 PredictedLanding => predictedLanding;
+
         /// <summary>Verdadeiro enquanto a jogada vale. Fica falso quando a bola toca a areia.</summary>
         public bool IsLive { get; private set; }
 
