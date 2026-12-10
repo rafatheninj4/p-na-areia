@@ -38,8 +38,8 @@ namespace PeNaAreia.Gameplay
 
         void Awake()
         {
-            if (!athlete) athlete = FindFirstObjectByType<AthleteController>();
-            if (!ball) ball = FindFirstObjectByType<BallBody>();
+            if (!athlete) athlete = FindAnyObjectByType<AthleteController>();
+            if (!ball) ball = FindAnyObjectByType<BallBody>();
             rules = new RallyRules(allowConsecutiveTouches);
             rng = new System.Random(randomSeed);
 
@@ -135,13 +135,13 @@ namespace PeNaAreia.Gameplay
 
         float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
-        void HandleTouch(int playerId, TouchType type, float quality)
+        void HandleTouch(int playerId, TouchKind type, float quality)
         {
             if (waiting) return;
             touchedByPlayer = true;
-            lastTouchWasServe = type == TouchType.Saque;
+            lastTouchWasServe = type == TouchKind.Saque;
 
-            if (type == TouchType.Saque)
+            if (type == TouchKind.Saque)
             {
                 rules.Serve(athlete.Side, playerId);
                 return;

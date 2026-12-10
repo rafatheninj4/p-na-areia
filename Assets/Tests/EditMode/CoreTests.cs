@@ -85,7 +85,7 @@ namespace PeNaAreia.Tests
         {
             var from = new Vector3(fx, fy, 0f);
             var to = new Vector3(tx, P.radius, tz);
-            Vector3 spin = TouchPlanner.Spin(TouchType.Ataque, from, to);
+            Vector3 spin = TouchPlanner.Spin(TouchKind.Ataque, from, to);
             Vector3 v = TouchSolver.SolveAttack(from, to, 18f, spin, P);
 
             var s = new BallState(from, v, spin);

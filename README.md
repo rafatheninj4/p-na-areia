@@ -21,15 +21,13 @@ O que já existe:
 
 ## Como abrir
 
-1. Instale o **Unity Hub** e o **Unity 6** (versão LTS mais recente).
+1. Instale o **Unity Hub** e o **Unity 6000.7.0f1** (a versão está em `ProjectSettings/ProjectVersion.txt`).
 2. Clone este repositório.
-3. No Unity Hub, crie um projeto novo com o template **Universal 3D** numa pasta qualquer.
-4. Copie a pasta `Assets/` deste repositório para dentro do projeto novo, juntando com a que já existe.
-   (Ou: crie o projeto direto na pasta do repositório clonado; o `.gitignore` já ignora o que o Unity gera.)
-5. Confira que o pacote **Input System** está instalado (Window → Package Manager). O template do Unity 6 já vem com ele.
-   Se o Unity perguntar se quer ativar o novo sistema de input, responda **Yes**.
-6. No menu de cima, clique em **Pé na Areia → Criar cena de treino**.
-7. Aperte **Play**.
+3. No Unity Hub: **Add → Add project from disk** e escolha a pasta do repositório.
+4. Abra o projeto, dê dois cliques em `Assets/Scenes/Treino` e aperte **Play**.
+
+O Input System e o Test Framework já estão no `Packages/manifest.json`.
+Se a cena sumir ou quebrar, recrie com o menu **Pé na Areia → Criar cena de treino**.
 
 ## Controles
 

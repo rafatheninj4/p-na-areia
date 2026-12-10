@@ -56,7 +56,7 @@ namespace PeNaAreia.Gameplay
 
         InputAction moveAction, sprintAction, dominarAction, levantarAction, cabecearAction, atacarAction;
 
-        TouchType? bufferedTouch;
+        TouchKind? bufferedTouch;
         float bufferTimer;
         float cooldownTimer;
         bool attackPending;
@@ -72,7 +72,7 @@ namespace PeNaAreia.Gameplay
             controller = GetComponent<CharacterController>();
             stamina = staminaMax;
             rng = new System.Random(randomSeed);
-            if (!ball) ball = FindFirstObjectByType<BallBody>();
+            if (!ball) ball = FindAnyObjectByType<BallBody>();
             CreateInput();
         }
 
@@ -137,9 +137,9 @@ namespace PeNaAreia.Gameplay
 
             Move(aim, dt);
 
-            if (dominarAction.WasPressedThisFrame()) Buffer(TouchType.Dominio);
-            if (levantarAction.WasPressedThisFrame()) Buffer(TouchType.Levantamento);
-            if (cabecearAction.WasPressedThisFrame()) Buffer(TouchType.Cabecada);
+            if (dominarAction.WasPressedThisFrame()) Buffer(TouchKind.Dominio);
+            if (levantarAction.WasPressedThisFrame()) Buffer(TouchKind.Levantamento);
+            if (cabecearAction.WasPressedThisFrame()) Buffer(TouchKind.Cabecada);
             if (atacarAction.WasPressedThisFrame() && controller.isGrounded)
             {
                 verticalVelocity = jumpSpeed;
@@ -154,14 +154,14 @@ namespace PeNaAreia.Gameplay
                 if (TryTouch(bufferedTouch.Value, aim) || bufferTimer <= 0f) bufferedTouch = null;
             }
 
-            if (attackPending && !controller.isGrounded && TryTouch(TouchType.Ataque, aim))
+            if (attackPending && !controller.isGrounded && TryTouch(TouchKind.Ataque, aim))
                 attackPending = false;
 
             if (controller.isGrounded && verticalVelocity <= 0f)
                 attackPending = false; // caiu sem acertar a bola
         }
 
-        void Buffer(TouchType type)
+        void Buffer(TouchKind type)
         {
             bufferedTouch = type;
             bufferTimer = inputBuffer;
@@ -191,7 +191,7 @@ namespace PeNaAreia.Gameplay
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(planarVelocity), 12f * dt);
         }
 
-        bool TryTouch(TouchType type, Vector2 aim)
+        bool TryTouch(TouchKind type, Vector2 aim)
         {
             if (!ball || ball.IsHeld || cooldownTimer > 0f) return false;
 
@@ -212,14 +212,14 @@ namespace PeNaAreia.Gameplay
             return true;
         }
 
-        void Kick(TouchType type, Vector3 contact, Vector2 aim, float quality, float power)
+        void Kick(TouchKind type, Vector3 contact, Vector2 aim, float quality, float power)
         {
             BallParams p = ball.Parameters;
             Vector3 target = TouchPlanner.Target(type, Side, transform.position, aim, power, p.radius);
             target = TouchPlanner.ApplyError(target, TouchPlanner.ErrorRadius(type, quality, power), rng);
             Vector3 spin = TouchPlanner.Spin(type, contact, target);
 
-            Vector3 velocity = type == TouchType.Ataque
+            Vector3 velocity = type == TouchKind.Ataque
                 ? TouchSolver.SolveAttack(contact, target, Mathf.Lerp(attackSpeed * 0.7f, attackSpeed, quality), spin, p)
                 : TouchSolver.Solve(contact, target, TouchPlanner.ApexY(type, contact, target, power), spin, p);
 
@@ -265,9 +265,9 @@ namespace PeNaAreia.Gameplay
             charging = false;
             if (!ball) return;
 
-            Vector3 contact = transform.position + Vector3.up * TouchProfiles.Get(TouchType.Saque).idealHeight + transform.forward * 0.4f;
+            Vector3 contact = transform.position + Vector3.up * TouchProfiles.Get(TouchKind.Saque).idealHeight + transform.forward * 0.4f;
             ball.Release(contact);
-            Kick(TouchType.Saque, contact, aim, 1f, serveCharge);
+            Kick(TouchKind.Saque, contact, aim, 1f, serveCharge);
             LastTouchLabel = $"Saque · força {Mathf.RoundToInt(serveCharge * 100f)}%";
         }
 
