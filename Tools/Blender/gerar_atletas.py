@@ -156,15 +156,15 @@ def gerar(spec):
     HumanService.set_character_skin(asset("skins", spec["pele"], "mhmat"), corpo, skin_type="GAMEENGINE")
     pecas = []
     pecas.append(HumanService.add_mhclo_asset(asset("eyes", "Low-poly"), corpo, asset_type="Eyes", subdiv_levels=0,
-                                              material_type="MAKESKIN",
+                                              material_type="GAMEENGINE",
                                               alternative_materials={uuid_mhclo(asset("eyes", "Low-poly")): f"materials/{spec['olhos']}.mhmat"}))
     for sub, label, tipo in [("eyebrows", spec["sobrancelha"], "Eyebrows"),
                              ("eyelashes", spec["cilios"], "Eyelashes")]:
         pecas.append(HumanService.add_mhclo_asset(asset(sub, label), corpo, asset_type=tipo,
-                                                  subdiv_levels=0, material_type="MAKESKIN"))
+                                                  subdiv_levels=0, material_type="GAMEENGINE"))
     for label in spec["roupas"]:
         roupa = HumanService.add_mhclo_asset(asset("clothes", label), corpo, asset_type="Clothes",
-                                             subdiv_levels=0, material_type="MAKESKIN")
+                                             subdiv_levels=0, material_type="GAMEENGINE")
         roupa.name = "Uniforme_" + ("Top" if "top" in label.lower() else "Baixo")
         material_liso(roupa, spec["cor_uniforme"])
         pecas.append(roupa)
@@ -176,7 +176,7 @@ def gerar(spec):
     cabelos = []
     for label in spec["cabelos"]:
         cabelo = HumanService.add_mhclo_asset(asset("hair", label), corpo, asset_type="Hair",
-                                              subdiv_levels=0, material_type="MAKESKIN")
+                                              subdiv_levels=0, material_type="GAMEENGINE")
         cabelo.name = f"Cabelo_{spec['id']}_{label}"
         cabelos.append((label, cabelo))
 

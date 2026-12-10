@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0c51aa79336fc546b29498b90135fd8, type: 3}
+  m_Name: CatalogoAtletas
+  m_EditorClassIdentifier: PeNaAreia.Runtime::PeNaAreia.Visual.CatalogoAtletas
+  corpos:
+  - tipo: 0
+    modelo: {fileID: 919132149155446097, guid: 58f5909731ae9bf449eda38eecda9510, type: 3}
+  - tipo: 1
+    modelo: {fileID: 919132149155446097, guid: cb41890b066a46c41b2325b09f266543, type: 3}
+  cabelos:
+  - nome: Short02
+    regra:
+      id: 1
+      slot: 0
+      raridade: 0
+      desbloqueio: 0
+      nivel: 0
+      conquista: 
+    modeloMasculino: {fileID: 919132149155446097, guid: fbc6cbcbffaeccb4f9df288a2b097753, type: 3}
+    modeloFeminino: {fileID: 0}
+  - nome: Ponytail01
+    regra:
+      id: 2
+      slot: 0
+      raridade: 0
+      desbloqueio: 0
+      nivel: 0
+      conquista: 
+    modeloMasculino: {fileID: 0}
+    modeloFeminino: {fileID: 919132149155446097, guid: e0f9ad1a1a5eada4386bd35249a5c552, type: 3}
+  - nome: Short04
+    regra:
+      id: 3
+      slot: 0
+      raridade: 0
+      desbloqueio: 0
+      nivel: 0
+      conquista: 
+    modeloMasculino: {fileID: 919132149155446097, guid: c50784f15d0748343b6493793db1c30b, type: 3}
+    modeloFeminino: {fileID: 0}
+  - nome: Bob02
+    regra:
+      id: 4
+      slot: 0
+      raridade: 0
+      desbloqueio: 0
+      nivel: 0
+      conquista: 
+    modeloMasculino: {fileID: 0}
+    modeloFeminino: {fileID: 919132149155446097, guid: 2753b52b2f7e1af45ae70b3fd4c7e02a, type: 3}
+  - nome: Short01
+    regra:
+      id: 5
+      slot: 0
+      raridade: 1
+      desbloqueio: 1
+      nivel: 3
+      conquista: 
+    modeloMasculino: {fileID: 919132149155446097, guid: 7233f650e02ede04d93f0e2cf5b0dc1f, type: 3}
+    modeloFeminino: {fileID: 0}
+  - nome: Braid01
+    regra:
+      id: 6
+      slot: 0
+      raridade: 1
+      desbloqueio: 1
+      nivel: 3
+      conquista: 
+    modeloMasculino: {fileID: 0}
+    modeloFeminino: {fileID: 919132149155446097, guid: 5f97254815aa2254a81f2aab1ca4ceab, type: 3}
+  - nome: Afro01
+    regra:
+      id: 7
+      slot: 0
+      raridade: 2
+      desbloqueio: 1
+      nivel: 6
+      conquista: 
+    modeloMasculino: {fileID: 919132149155446097, guid: a27f6be4ffed43d4f91d8ad4539361c8, type: 3}
+    modeloFeminino: {fileID: 919132149155446097, guid: 0e69d35e15b93804487ceba13467f23e, type: 3}

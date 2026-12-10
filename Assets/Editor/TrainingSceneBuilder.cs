@@ -44,7 +44,8 @@ namespace PeNaAreia.EditorTools
         {
             var scene = NewEnvironment(out BallBody ball);
 
-            AthleteController athlete = CreateAthlete("Atleta", new Vector3(-4f, 0.05f, 0f), GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f)), ball);
+            AthleteController athlete = CreateAthlete("Atleta", new Vector3(-4f, 0.05f, 0f), GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f)), ball,
+                new AparenciaAtleta(CorpoBase.Masculino, 1, 0), new Color(0.95f, 0.45f, 0.15f));
             CreateCamera(ball.transform, athlete.transform);
 
             var trainingGo = new GameObject("ModoTreino");
@@ -69,10 +70,18 @@ namespace PeNaAreia.EditorTools
                 new Vector3(5.5f, 0.05f, -2.2f), new Vector3(5.5f, 0.05f, 2.2f),
             };
 
+            // Visual de cada atleta: corpo, cabelo (ID do catálogo) e tom de pele. A cor do uniforme é a da dupla.
+            AparenciaAtleta[] looks =
+            {
+                new AparenciaAtleta(CorpoBase.Masculino, 1, 0), new AparenciaAtleta(CorpoBase.Feminino, 2, 2),
+                new AparenciaAtleta(CorpoBase.Masculino, 7, 3), new AparenciaAtleta(CorpoBase.Feminino, 6, 6),
+            };
+            Color[] teamColors = { new Color(0.15f, 0.4f, 0.95f), new Color(0.92f, 0.22f, 0.18f) };
+
             var athletes = new AthleteController[4];
             for (int i = 0; i < 4; i++)
             {
-                athletes[i] = CreateAthlete(names[i], spots[i], i < 2 ? blue : red, ball);
+                athletes[i] = CreateAthlete(names[i], spots[i], i < 2 ? blue : red, ball, looks[i], teamColors[i / 2]);
                 athletes[i].playerId = i;
                 athletes[i].team = i / 2;
                 athletes[i].randomSeed = 1234 + i * 31;
@@ -123,6 +132,7 @@ namespace PeNaAreia.EditorTools
             light.intensity = 1.2f;
             light.shadows = LightShadows.Soft;
             lightGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+            CenarioPraiaBuilder.Montar(light); // praia do Rio ao pôr do sol (troque o horário no componente do Sol)
 
             // Areia (o CharacterController pisa neste collider)
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -155,7 +165,8 @@ namespace PeNaAreia.EditorTools
             return scene;
         }
 
-        static AthleteController CreateAthlete(string name, Vector3 position, Material skin, BallBody ball)
+        static AthleteController CreateAthlete(string name, Vector3 position, Material skin, BallBody ball,
+            AparenciaAtleta look, Color uniformColor)
         {
             var athleteGo = new GameObject(name);
             athleteGo.transform.position = position;
@@ -183,6 +194,14 @@ namespace PeNaAreia.EditorTools
 
             var athlete = athleteGo.AddComponent<AthleteController>();
             athlete.ball = ball;
+
+            // Atleta 3D: a cápsula fica como reserva e some quando o modelo carrega.
+            var visual = athleteGo.AddComponent<PeNaAreia.Visual.AtletaVisual>();
+            visual.catalogo = CatalogoAtletasBuilder.Atualizar();
+            visual.aparencia = look;
+            visual.corUniforme = uniformColor;
+            visual.esconderAoMontar = new[] { body, head };
+            athleteGo.AddComponent<PeNaAreia.Visual.AtletaAnimacao>();
             return athlete;
         }
 
@@ -200,6 +219,7 @@ namespace PeNaAreia.EditorTools
             broadcast.athlete = athlete;
             camGo.transform.position = new Vector3(0f, 6.5f, -15.5f);
             camGo.transform.LookAt(new Vector3(0f, 1.4f, 0f));
+            Object.FindAnyObjectByType<PeNaAreia.Visual.IluminacaoPraia>()?.Aplicar(); // céu de pôr do sol na câmera
             return broadcast;
         }
 

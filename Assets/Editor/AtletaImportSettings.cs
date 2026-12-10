@@ -30,5 +30,26 @@ namespace PeNaAreia.EditorTools
             importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
             importer.optimizeGameObjects = false;
         }
+
+        /// <summary>Cabelo, sobrancelha e cílios usam textura com transparência: viram "Cutout" no shader Standard.</summary>
+        void OnPostprocessMaterial(Material material)
+        {
+            if (!assetPath.StartsWith(Pasta)) return;
+            string n = material.name.ToLowerInvariant();
+            bool recorte = assetPath.Contains("/Hair/") || n.Contains("eyebrow") || n.Contains("eyelash");
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", recorte ? 0.25f : 0.35f);
+            if (!recorte || !material.HasProperty("_Mode")) return;
+            material.SetFloat("_Mode", 1f);
+            material.SetFloat("_Cutoff", 0.45f);
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.DisableKeyword("_ALPHABLEND_ON");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+            material.SetInt("_ZWrite", 1);
+            material.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        }
     }
 }
