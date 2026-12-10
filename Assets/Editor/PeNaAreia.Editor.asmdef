@@ -1,0 +1,14 @@
+{
+    "name": "PeNaAreia.Editor",
+    "rootNamespace": "PeNaAreia.EditorTools",
+    "references": [
+        "PeNaAreia.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

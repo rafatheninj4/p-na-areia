@@ -1,0 +1,199 @@
+using System.IO;
+using PeNaAreia.Core;
+using PeNaAreia.Gameplay;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace PeNaAreia.EditorTools
+{
+    /// <summary>
+    /// Monta a cena de treino só com formas simples (cubos, esferas, cápsulas),
+    /// para ninguém precisar montar nada à mão. Menu: Pé na Areia → Criar cena de treino.
+    /// </summary>
+    public static class TrainingSceneBuilder
+    {
+        const string ScenePath = "Assets/Scenes/Treino.unity";
+        const string MaterialFolder = "Assets/Materials";
+
+        [MenuItem("Pé na Areia/Criar cena de treino")]
+        public static void Build()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            Directory.CreateDirectory("Assets/Scenes");
+            Directory.CreateDirectory(MaterialFolder);
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            Material sand = GetMaterial("Areia", new Color(0.93f, 0.82f, 0.6f));
+            Material line = GetMaterial("Linha", new Color(0.15f, 0.35f, 0.9f));
+            Material net = GetMaterial("Rede", new Color(0.1f, 0.1f, 0.1f));
+            Material post = GetMaterial("Poste", new Color(0.85f, 0.85f, 0.85f));
+            Material skin = GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f));
+            Material ballMat = GetMaterial("Bola", new Color(1f, 0.92f, 0.1f));
+            Material marker = GetMaterial("Marca", new Color(0.2f, 0.2f, 0.2f));
+
+            // Luz de fim de tarde
+            var lightGo = new GameObject("Sol");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = new Color(1f, 0.9f, 0.75f);
+            light.intensity = 1.2f;
+            light.shadows = LightShadows.Soft;
+            lightGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+
+            // Areia (o CharacterController pisa neste collider)
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.name = "Areia";
+            ground.transform.position = new Vector3(0f, -0.5f, 0f);
+            ground.transform.localScale = new Vector3(40f, 1f, 30f);
+            ground.GetComponent<Renderer>().sharedMaterial = sand;
+
+            BuildCourtLines(line);
+            BuildNet(net, post);
+
+            // Bola: física própria, sem collider da Unity
+            var ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ballGo.name = "Bola";
+            Object.DestroyImmediate(ballGo.GetComponent<Collider>());
+            float diameter = BallParams.Default.radius * 2f;
+            ballGo.transform.localScale = Vector3.one * diameter;
+            ballGo.transform.position = new Vector3(4f, 1.5f, 0f);
+            ballGo.GetComponent<Renderer>().sharedMaterial = ballMat;
+            var ball = ballGo.AddComponent<BallBody>();
+            ball.visual = ballGo.transform;
+
+            var markerGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            markerGo.name = "MarcaDeQueda";
+            Object.DestroyImmediate(markerGo.GetComponent<Collider>());
+            markerGo.transform.localScale = new Vector3(0.5f, 0.005f, 0.5f);
+            markerGo.GetComponent<Renderer>().sharedMaterial = marker;
+            ball.landingMarker = markerGo.transform;
+
+            // Atleta
+            var athleteGo = new GameObject("Atleta");
+            athleteGo.transform.position = new Vector3(-4f, 0.05f, 0f);
+            athleteGo.transform.rotation = Quaternion.LookRotation(Vector3.right);
+            var cc = athleteGo.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.3f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Corpo";
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            body.transform.SetParent(athleteGo.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+            body.transform.localScale = new Vector3(0.55f, 0.8f, 0.55f);
+            body.GetComponent<Renderer>().sharedMaterial = skin;
+
+            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "Cabeca";
+            Object.DestroyImmediate(head.GetComponent<Collider>());
+            head.transform.SetParent(athleteGo.transform, false);
+            head.transform.localPosition = new Vector3(0f, 1.75f, 0f);
+            head.transform.localScale = Vector3.one * 0.3f;
+            head.GetComponent<Renderer>().sharedMaterial = skin;
+
+            var athlete = athleteGo.AddComponent<AthleteController>();
+            athlete.ball = ball;
+
+            // Câmera de TV
+            var camGo = new GameObject("CameraTV");
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 40f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            camGo.AddComponent<AudioListener>();
+            var broadcast = camGo.AddComponent<BroadcastCamera>();
+            broadcast.ball = ballGo.transform;
+            broadcast.athlete = athleteGo.transform;
+            camGo.transform.position = new Vector3(0f, 6.5f, -15.5f);
+            camGo.transform.LookAt(new Vector3(0f, 1.4f, 0f));
+
+            // Modo treino
+            var trainingGo = new GameObject("ModoTreino");
+            var training = trainingGo.AddComponent<TrainingMode>();
+            training.athlete = athlete;
+            training.ball = ball;
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            Debug.Log("Pé na Areia: cena de treino criada em " + ScenePath + ". Aperte Play!");
+        }
+
+        static void BuildCourtLines(Material material)
+        {
+            var parent = new GameObject("Linhas").transform;
+            const float w = 0.06f, h = 0.01f;
+            float L = Court.Length, W = Court.Width;
+
+            Line("FundoEsquerdo", new Vector3(-Court.HalfLength, 0f, 0f), new Vector3(w, h, W + w));
+            Line("FundoDireito", new Vector3(Court.HalfLength, 0f, 0f), new Vector3(w, h, W + w));
+            Line("LateralFrente", new Vector3(0f, 0f, -Court.HalfWidth), new Vector3(L + w, h, w));
+            Line("LateralFundo", new Vector3(0f, 0f, Court.HalfWidth), new Vector3(L + w, h, w));
+
+            void Line(string name, Vector3 position, Vector3 scale)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = name;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(parent, false);
+                go.transform.position = position + Vector3.up * (h / 2f);
+                go.transform.localScale = scale;
+                go.GetComponent<Renderer>().sharedMaterial = material;
+            }
+        }
+
+        static void BuildNet(Material netMaterial, Material postMaterial)
+        {
+            var parent = new GameObject("Rede").transform;
+            float span = Court.Width + 2f * Court.NetOverhang;
+
+            var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mesh.name = "Malha";
+            Object.DestroyImmediate(mesh.GetComponent<Collider>());
+            mesh.transform.SetParent(parent, false);
+            mesh.transform.position = new Vector3(0f, Court.NetHeight - 0.5f, 0f);
+            mesh.transform.localScale = new Vector3(0.03f, 1f, span);
+            mesh.GetComponent<Renderer>().sharedMaterial = netMaterial;
+
+            foreach (float z in new[] { -span / 2f - 0.1f, span / 2f + 0.1f })
+            {
+                var p = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                p.name = "Poste";
+                Object.DestroyImmediate(p.GetComponent<Collider>());
+                p.transform.SetParent(parent, false);
+                p.transform.position = new Vector3(0f, (Court.NetHeight + 0.2f) / 2f, z);
+                p.transform.localScale = new Vector3(0.1f, (Court.NetHeight + 0.2f) / 2f, 0.1f);
+                p.GetComponent<Renderer>().sharedMaterial = postMaterial;
+            }
+
+            // Parede invisível: o atleta não atravessa para o lado do adversário
+            var wall = new GameObject("BarreiraDaRede");
+            wall.transform.SetParent(parent, false);
+            var box = wall.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 2f, 0f);
+            box.size = new Vector3(0.2f, 4f, 30f);
+        }
+
+        static Material GetMaterial(string name, Color color)
+        {
+            string path = $"{MaterialFolder}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+    }
+}
