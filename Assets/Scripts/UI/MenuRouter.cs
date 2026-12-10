@@ -22,7 +22,17 @@ namespace PeNaAreia.UI
         bool dirty;
         bool renderedPad;
 
-        public MenuRouter(VisualElement host) { this.host = host; }
+        public MenuRouter(VisualElement host)
+        {
+            this.host = host;
+            // O elemento raiz do painel precisa ocupar a tela inteira, senão o menu encolhe para o canto.
+            host.pickingMode = PickingMode.Ignore;
+            host.style.position = Position.Absolute;
+            host.style.left = 0;
+            host.style.top = 0;
+            host.style.right = 0;
+            host.style.bottom = 0;
+        }
 
         public bool HasScreens => stack.Count > 0;
         public MenuScreen Top => stack.Count > 0 ? stack[stack.Count - 1] : null;
@@ -113,6 +123,7 @@ namespace PeNaAreia.UI
 
             var panel = new VisualElement { pickingMode = PickingMode.Ignore };
             panel.style.width = screen.PanelWidth;
+            panel.style.flexShrink = 0;
             panel.style.backgroundColor = PanelColor;
             Radius(panel, 28);
             panel.style.paddingTop = panel.style.paddingBottom = 36;
@@ -185,6 +196,7 @@ namespace PeNaAreia.UI
             el.style.justifyContent = Justify.SpaceBetween;
             el.style.height = row.Type == MenuRow.Kind.Info ? 52 : 64;
             el.style.marginBottom = 8;
+            el.style.flexShrink = 0;
             el.style.paddingLeft = el.style.paddingRight = 24;
             Radius(el, 16);
             bool info = row.Type == MenuRow.Kind.Info;
