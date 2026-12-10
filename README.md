@@ -19,17 +19,29 @@ O que já existe:
 - Regras: até 3 toques por lado e dois toques seguidos é falta (desligado no treino solo).
 - Modo treino: recepção (um lançador joga a bola) e saque, com placar, sequência e marca de onde a bola vai cair.
 
+## Novo: partida 2x2 com sets (início da Fase 2)
+
+- **Partida 2x2 local:** você + um parceiro bot (time Azul) contra dois bots (time Vermelho).
+- **Troca de controle automática:** você sempre controla o atleta do seu time que deve tocar na bola
+  (o mesmo atleta não pode tocar duas vezes seguidas). Ele fica com uma marca amarela em cima.
+- **Sets:** 1 set de 18 pontos com 2 de diferença, troca de lado a cada 6 pontos, quem pontua saca
+  e a dupla reveza o sacador. Dá para mudar no Inspector do objeto `ModoPartida` (ex.: melhor de 3 com desempate de 15).
+- **Levantamento mais fácil:** o levantamento mira sozinho na frente da rede, na direção do seu parceiro,
+  e depois de apertar o botão o atleta corre sozinho até a bola e toca na altura certa.
+  A janela ficou maior (do pé até o peito, com mais alcance) e o erro máximo caiu de 1,2 m para 0,5 m.
+- **Assistência em todos os toques:** apertou Dominar, Levantar ou Cabecear com a bola vindo, o atleta vai até ela.
+  No ataque, aperte Espaço/B cedo: ele se posiciona e pula na hora certa.
+- **Levantamento automático (T / Select):** se quiser, o parceiro levanta sozinho e você só domina e ataca.
+
 ## Como abrir
 
-1. Instale o **Unity Hub** e o **Unity 6** (versão LTS mais recente).
+1. Instale o **Unity Hub** e o **Unity 6000.7.0f1** (a versão está em `ProjectSettings/ProjectVersion.txt`).
 2. Clone este repositório.
-3. No Unity Hub, crie um projeto novo com o template **Universal 3D** numa pasta qualquer.
-4. Copie a pasta `Assets/` deste repositório para dentro do projeto novo, juntando com a que já existe.
-   (Ou: crie o projeto direto na pasta do repositório clonado; o `.gitignore` já ignora o que o Unity gera.)
-5. Confira que o pacote **Input System** está instalado (Window → Package Manager). O template do Unity 6 já vem com ele.
-   Se o Unity perguntar se quer ativar o novo sistema de input, responda **Yes**.
-6. No menu de cima, clique em **Pé na Areia → Criar cena de treino**.
-7. Aperte **Play**.
+3. No Unity Hub: **Add → Add project from disk** e escolha a pasta do repositório.
+4. Abra o projeto, dê dois cliques em `Assets/Scenes/Partida2x2` (ou `Treino`) e aperte **Play**.
+
+O Input System e o Test Framework já estão no `Packages/manifest.json`.
+Se uma cena sumir ou quebrar, recrie com o menu **Pé na Areia → Criar cena de partida 2x2** (ou **Criar cena de treino**).
 
 ## Controles
 
@@ -41,24 +53,30 @@ O que já existe:
 | Levantar | K | X |
 | Cabecear | L | Y |
 | Atacar (pula perto da rede) / Sacar (segure e solte) | Espaço | B |
-| Trocar entre treino de recepção e de saque | R | Start |
-| Recomeçar a jogada | Backspace | Select |
+| Treino: trocar entre recepção e saque | R | Start |
+| Treino: recomeçar a jogada | Backspace | Select |
+| Partida: parceiro levanta sozinho (liga/desliga) | T | Select |
+| Partida: jogar de novo quando acabar | Enter | Start |
 
-Dica: aperte o botão um pouquinho antes da bola chegar; o jogo guarda o comando por 0,25 s.
-A direção que você segura na hora do toque é a mira.
+Dica: aperte o botão assim que a bola vier para o seu lado; o atleta vai sozinho até ela.
+A direção que você segura na hora do toque é a mira (no levantamento ela só ajusta um pouco).
+
+Na partida, o jogo típico é: **Dominar (J)** a bola que vem do adversário (ela vai para o parceiro),
+**Levantar (K)** com o parceiro (ela cai na frente da rede) e **Atacar (Espaço)** com o primeiro atleta.
 
 ## Testes
 
 Window → General → Test Runner → aba **EditMode** → Run All.
-Os testes cobrem a física da bola, o cálculo dos toques e as regras de 3 toques.
+Os testes cobrem a física da bola, o cálculo dos toques, as regras de 3 toques, o árbitro da jogada,
+o placar com sets e a assistência de toque.
 
 ## Organização
 
 ```
 Assets/
   Scripts/Core/       Física, toques e regras. Sem MonoBehaviour: vai ser reaproveitado no servidor online.
-  Scripts/Gameplay/   Componentes da cena: bola, atleta, câmera de TV, modo treino.
-  Editor/             Gerador da cena de treino (menu "Pé na Areia").
+  Scripts/Gameplay/   Componentes da cena: bola, atleta, bot, câmera de TV, modo treino e partida 2x2.
+  Editor/             Gerador das cenas (menu "Pé na Areia").
   Tests/EditMode/     Testes automáticos.
 ```
 
@@ -69,3 +87,4 @@ Quase tudo dá para ajustar no Inspector sem mexer em código:
 - **Atleta:** velocidade, aceleração na areia, pulo, alcance, velocidade do ataque.
 - **Bola:** gravidade, arrasto, efeito, quique na areia.
 - **Modo treino:** altura das bolas do lançador e tempo entre jogadas.
+- **Modo partida:** pontos por set, diferença, sets, troca de lado, precisão dos bots e levantamento automático.
