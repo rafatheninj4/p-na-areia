@@ -5,7 +5,7 @@ namespace PeNaAreia.Visual
 {
     /// <summary>
     /// Animação do atleta em duas camadas:
-    /// 1. Clipes de verdade no Animator (parado, andar, trote, sprint, pulo, comemoração), quando há um controlador
+    /// 1. Clipes de verdade no Animator (parado, andar, trote, sprint, pulo em 3 tempos, 3 comemorações, 2 reações de ponto perdido), quando há um controlador
     ///    (Assets/Art/Animacoes/Atleta.controller, clipes CC0 da Universal Animation Library do Quaternius).
     /// 2. Por cima, os gestos do futevôlei que não existem em biblioteca nenhuma (pé, coxa, peito, cabeça, shark, saque):
     ///    cada membro "aponta" para uma direção no espaço do atleta, misturado ao clipe pelo peso do gesto.
@@ -25,6 +25,9 @@ namespace PeNaAreia.Visual
         static readonly int ParamVelocidade = Animator.StringToHash("Velocidade");
         static readonly int ParamNoAr = Animator.StringToHash("NoAr");
         static readonly int ParamComemorar = Animator.StringToHash("Comemorar");
+        static readonly int ParamLamentar = Animator.StringToHash("Lamentar");
+        static readonly int ParamVariante = Animator.StringToHash("Variante");
+        const int VariantesComemoracao = 3, VariantesLamento = 2;
 
         enum Toque { Nenhum, Pe, Coxa, Peito, Cabeca, Levantamento, Ataque, Saque }
 
@@ -72,7 +75,11 @@ namespace PeNaAreia.Visual
 
         void AoMarcarPonto(int timeVencedor)
         {
-            if (comClipes && atleta && atleta.team == timeVencedor) anim.SetTrigger(ParamComemorar);
+            if (!comClipes || !atleta) return;
+            // Quem ganhou o ponto comemora (uma das 3 comemorações, sorteada); quem perdeu reage (um dos 2 lamentos).
+            bool ganhou = atleta.team == timeVencedor;
+            anim.SetInteger(ParamVariante, Random.Range(0, ganhou ? VariantesComemoracao : VariantesLamento));
+            anim.SetTrigger(ganhou ? ParamComemorar : ParamLamentar);
         }
 
         public void Reiniciar()

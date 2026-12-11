@@ -105,6 +105,16 @@ namespace PeNaAreia.EditorTools
                 cinema.weight = 0f;
             }
 
+            // 7 e 8. Catálogo dos clipes novos: 4 atletas em fila, cada um num clipe (da esquerda para a direita).
+            if (atletas.Length >= 4)
+            {
+                if (cinema) cinema.weight = 0f;
+                CatalogoClipes(cam, atletas, "07_comemoracoes_e_lamentos.png",
+                    ("Dance_Loop", 0.9f), ("Yes", 0.9f), ("Idle_No_Loop", 0.8f), ("Idle_FoldArms_Loop", 0.6f));
+                CatalogoClipes(cam, atletas, "08_pulo_em_tres_tempos.png",
+                    ("Jump_Start", 0.5f), ("Jump_Loop", 0.4f), ("Jump_Land", 0.4f), ("Idle_Rail_Call", 1.1f));
+            }
+
             Debug.Log("Pé na Areia: capturas salvas em " + Path.GetFullPath(Pasta));
         }
 
@@ -128,6 +138,28 @@ namespace PeNaAreia.EditorTools
                     c.SampleAnimation(anim.gameObject, tempo % c.length);
                     return;
                 }
+        }
+
+        /// <summary>Põe os 4 atletas lado a lado, de frente para a câmera, cada um parado num instante de um clipe.</summary>
+        static void CatalogoClipes(Camera cam, AthleteController[] atletas, string arquivo, params (string clipe, float tempo)[] poses)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                Transform t = atletas[i].transform;
+                t.position = new Vector3(-3.6f + i * 2.4f, 0f, -2f);
+                t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, 1f)); // no editor o corpo sai virado ao contrário: assim a câmera pega a frente
+                var visual = atletas[i].GetComponent<AtletaVisual>();
+                var animacao = atletas[i].GetComponent<AtletaAnimacao>();
+                if (!visual || !animacao || !animacao.controlador) continue;
+                visual.Montar();
+                visual.Animator.runtimeAnimatorController = animacao.controlador;
+                foreach (AnimationClip c in animacao.controlador.animationClips)
+                    if (c.name == poses[i].clipe) { c.SampleAnimation(visual.Animator.gameObject, Mathf.Min(poses[i].tempo, c.length)); break; }
+            }
+            cam.transform.position = new Vector3(0f, 1.7f, -9.5f);
+            cam.transform.LookAt(new Vector3(0f, 1.1f, -2f));
+            cam.fieldOfView = 34f;
+            Salvar(cam, arquivo);
         }
 
         static RenderTexture Renderizar(Camera cam)
