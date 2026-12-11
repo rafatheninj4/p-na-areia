@@ -35,6 +35,16 @@ namespace PeNaAreia.EditorTools
 
             // Faixa de areia larga em volta da quadra e o mar no horizonte.
             Cubo(raiz, "AreiaLarga", new Vector3(0f, -0.52f, 8f), new Vector3(220f, 1f, 70f), areiaFora);
+            // Areia molhada e escura na beira, mais lisa (reflete o céu), e uma faixa de transição.
+            Material molhada = MaterialAreia("AreiaMolhada", 220f, 6f);
+            MateriaisURP.Cor(molhada, new Color(0.62f, 0.52f, 0.42f));
+            molhada.SetFloat("_Smoothness", 0.62f);
+            Material umida = MaterialAreia("AreiaUmida", 220f, 4f);
+            MateriaisURP.Cor(umida, new Color(0.82f, 0.72f, 0.6f));
+            umida.SetFloat("_Smoothness", 0.3f);
+            Cubo(raiz, "AreiaUmida", new Vector3(0f, -0.512f, 35f), new Vector3(220f, 1f, 4f), umida).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Cubo(raiz, "AreiaMolhada", new Vector3(0f, -0.508f, 40.2f), new Vector3(220f, 1f, 6.4f), molhada).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
             // O mar começa um pouco antes da areia acabar: a espuma do shader marca a linha da praia (z = 43).
             var marGo = Cubo(raiz, "Mar", new Vector3(0f, -0.08f, 241f), new Vector3(1600f, 0.1f, 400f), mar);
             marGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

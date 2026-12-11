@@ -16,6 +16,7 @@ namespace PeNaAreia.EditorTools
     {
         public const string Pasta = "Assets/Settings/Graficos";
         public const string PerfilPos = Pasta + "/PosPraia.asset";
+        public const string PerfilCinema = Pasta + "/PosCinema.asset";
 
         struct Nivel
         {
@@ -52,6 +53,7 @@ namespace PeNaAreia.EditorTools
             GraphicsSettings.defaultRenderPipeline = assets[NivelPadrao];
             ConfigurarQualidade(assets);
             CriarPerfilPos();
+            CriarPerfilCinema();
             MateriaisURP.ConverterMateriaisStandard();
             AssetDatabase.SaveAssets();
             Debug.Log("Pé na Areia: gráficos configurados (URP, cor linear, níveis Leve/Médio/Alto).");
@@ -221,8 +223,8 @@ namespace PeNaAreia.EditorTools
 
             var cor = Componente<ColorAdjustments>(perfil);
             cor.postExposure.Override(0.25f);
-            cor.contrast.Override(14f);
-            cor.saturation.Override(6f);
+            cor.contrast.Override(18f);
+            cor.saturation.Override(14f); // realismo estilizado: cores vivas como no 3on3
 
             var branco = Componente<WhiteBalance>(perfil);
             branco.temperature.Override(0f);
@@ -236,6 +238,27 @@ namespace PeNaAreia.EditorTools
             vinheta.intensity.Override(0.22f);
             vinheta.smoothness.Override(0.45f);
 
+            EditorUtility.SetDirty(perfil);
+        }
+
+        /// <summary>Desfoque de fundo (gaussiano, barato) só para os closes de cinema; a câmera liga o peso deste volume.</summary>
+        static void CriarPerfilCinema()
+        {
+            var perfil = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PerfilCinema);
+            if (!perfil)
+            {
+                perfil = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(perfil, PerfilCinema);
+            }
+            var dof = Componente<DepthOfField>(perfil);
+            dof.mode.Override(DepthOfFieldMode.Gaussian);
+            dof.gaussianStart.Override(7f);
+            dof.gaussianEnd.Override(26f);
+            dof.gaussianMaxRadius.Override(1.5f);
+            dof.highQualitySampling.Override(false);
+            var vinheta = Componente<Vignette>(perfil);
+            vinheta.intensity.Override(0.32f);
+            vinheta.smoothness.Override(0.5f);
             EditorUtility.SetDirty(perfil);
         }
 

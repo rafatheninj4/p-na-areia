@@ -84,6 +84,10 @@ namespace PeNaAreia.EditorTools
 
             var trainingGo = new GameObject("ModoTreino");
             var training = trainingGo.AddComponent<TrainingMode>();
+            var efeitosTreino = new GameObject("EfeitosAreia").AddComponent<PeNaAreia.Visual.EfeitosAreia>();
+            efeitosTreino.bola = ball;
+            efeitosTreino.atletas = new[] { athlete };
+            efeitosTreino.material = MaterialPoeira();
             training.athlete = athlete;
             training.ball = ball;
 
@@ -139,6 +143,12 @@ namespace PeNaAreia.EditorTools
             match.controlIndicator = indicator.transform;
             foreach (AthleteController a in athletes) a.GetComponent<BotBrain>().match = match;
 
+            var efeitos = new GameObject("EfeitosAreia").AddComponent<PeNaAreia.Visual.EfeitosAreia>();
+            efeitos.bola = ball;
+            efeitos.atletas = athletes;
+            efeitos.material = MaterialPoeira();
+            cam.cinema = GameObject.Find("PosCinema")?.GetComponent<Volume>();
+
             Save(scene, MatchScenePath);
             Debug.Log("Pé na Areia: cena da partida 2x2 criada em " + MatchScenePath + ". Aperte Play!");
         }
@@ -180,6 +190,24 @@ namespace PeNaAreia.EditorTools
             volume.isGlobal = true;
             volume.priority = 0f;
             volume.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(GraficosURP.PerfilPos);
+
+            // Volume de cinema (desfoque de fundo), desligado; a câmera de TV liga nos closes.
+            var cinemaGo = new GameObject("PosCinema");
+            var cinema = cinemaGo.AddComponent<Volume>();
+            cinema.isGlobal = true;
+            cinema.priority = 1f;
+            cinema.weight = 0f;
+            cinema.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(GraficosURP.PerfilCinema);
+
+            // Sonda de reflexo da quadra: a bola, a pele e a areia molhada refletem o céu e o cenário de verdade.
+            var sondaGo = new GameObject("SondaReflexo");
+            sondaGo.transform.position = new Vector3(0f, 1.5f, 0f);
+            var sonda = sondaGo.AddComponent<ReflectionProbe>();
+            sonda.mode = ReflectionProbeMode.Baked;
+            sonda.size = new Vector3(120f, 30f, 110f);
+            sonda.resolution = 256;
+            sonda.boxProjection = false;
+            sonda.importance = 1;
 
             // Areia (o CharacterController pisa neste collider)
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -387,6 +415,50 @@ namespace PeNaAreia.EditorTools
                 go.transform.localScale = escala;
                 go.GetComponent<Renderer>().sharedMaterial = mat;
             }
+        }
+
+        /// <summary>Material das partículas de areia: textura redonda suave gerada por código, URP Particles/Unlit.</summary>
+        static Material MaterialPoeira()
+        {
+            string caminhoTex = MateriaisURP.PastaTexturas + "/Poeira.png";
+            if (!File.Exists(caminhoTex))
+            {
+                Directory.CreateDirectory(MateriaisURP.PastaTexturas);
+                const int N = 64;
+                var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
+                var rng = new System.Random(3);
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        float d = new Vector2(x - N / 2f + 0.5f, y - N / 2f + 0.5f).magnitude / (N / 2f);
+                        float a = Mathf.Clamp01(1f - d);
+                        a = a * a * (0.75f + 0.25f * (float)rng.NextDouble());
+                        t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                File.WriteAllBytes(caminhoTex, t.EncodeToPNG());
+                AssetDatabase.ImportAsset(caminhoTex);
+                var imp = (TextureImporter)AssetImporter.GetAtPath(caminhoTex);
+                imp.alphaIsTransparency = true;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.SaveAndReimport();
+            }
+            string caminho = MaterialFolder + "/Poeira.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, caminho); }
+            m.shader = shader;
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(caminhoTex));
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f); // transparente
+            m.SetFloat("_Blend", 0f);   // alfa
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         static Material GetMaterial(string name, Color color, float smoothness = 0.3f, float metallic = 0f) =>

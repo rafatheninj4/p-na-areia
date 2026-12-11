@@ -92,6 +92,19 @@ namespace PeNaAreia.EditorTools
                 Salvar(cam, "05_atleta_frente.png");
             }
 
+            // 6. Close de comemoração (câmera de cinema): baixo, com o fundo desfocado
+            var cinema = GameObject.Find("PosCinema")?.GetComponent<UnityEngine.Rendering.Volume>();
+            if (cinema && atletas.Length > 1)
+            {
+                cinema.weight = 1f;
+                Vector3 centro = (atletas[0].transform.position + atletas[1].transform.position) / 2f;
+                cam.transform.position = centro + new Vector3(4.2f, 1.2f, -2.6f);
+                cam.transform.LookAt(centro + Vector3.up * 1.15f);
+                cam.fieldOfView = 30f;
+                Salvar(cam, "06_close_cinema.png");
+                cinema.weight = 0f;
+            }
+
             Debug.Log("Pé na Areia: capturas salvas em " + Path.GetFullPath(Pasta));
         }
 
