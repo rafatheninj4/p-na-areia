@@ -5,6 +5,8 @@ using PeNaAreia.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace PeNaAreia.EditorTools
 {
@@ -44,6 +46,8 @@ namespace PeNaAreia.EditorTools
         /// <summary>Cria todas as cenas sem perguntar nada. Usado pela linha de comando (-executeMethod).</summary>
         public static void BuildAll()
         {
+            GraficosURP.Configurar();
+            AnimacoesAtleta.Controlador(true);
             BuildTraining();
             BuildMatch();
             BuildMenu();
@@ -60,11 +64,11 @@ namespace PeNaAreia.EditorTools
             var camGo = new GameObject("CameraMenu");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 45f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.98f, 0.72f, 0.5f);
+            cam.fieldOfView = 40f;
+            ConfigurarCameraURP(cam);
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<MenuCameraOrbit>();
+            Object.FindAnyObjectByType<PeNaAreia.Visual.IluminacaoPraia>()?.Aplicar();
 
             Save(scene, MenuScenePath);
             Debug.Log("Pé na Areia: cena do menu criada em " + MenuScenePath + ". Aperte Play!");
@@ -147,12 +151,16 @@ namespace PeNaAreia.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            Material sand = GetMaterial("Areia", new Color(0.93f, 0.82f, 0.6f));
-            Material line = GetMaterial("Linha", new Color(0.15f, 0.35f, 0.9f));
-            Material net = GetMaterial("Rede", new Color(0.1f, 0.1f, 0.1f));
-            Material post = GetMaterial("Poste", new Color(0.85f, 0.85f, 0.85f));
-            Material ballMat = GetMaterial("Bola", new Color(1f, 0.92f, 0.1f));
-            Material marker = GetMaterial("Marca", new Color(0.2f, 0.2f, 0.2f));
+            Material sand = CenarioPraiaBuilder.MaterialAreia("Areia", 40f, 30f);
+            Material line = GetMaterial("Linha", new Color(0.08f, 0.28f, 0.85f), 0.45f);
+            Material net = GetMaterial("Rede", new Color(0.06f, 0.06f, 0.07f), 0.2f);
+            MateriaisURP.Recorte(net);
+            net.SetTexture("_BaseMap", MateriaisURP.TexturaRede());
+            Material post = GetMaterial("Poste", new Color(0.82f, 0.84f, 0.86f), 0.7f, 0.9f);
+            Material ballMat = GetMaterial("Bola", new Color(1f, 0.86f, 0.05f), 0.55f);
+            Material marker = GetMaterial("Marca", new Color(0.1f, 0.1f, 0.1f), 0.1f);
+            Material faixa = GetMaterial("FaixaRede", new Color(0.92f, 0.92f, 0.9f), 0.35f);
+            Material protecao = GetMaterial("ProtecaoPoste", new Color(0.05f, 0.22f, 0.62f), 0.3f);
 
             // Luz de fim de tarde
             var lightGo = new GameObject("Sol");
@@ -162,7 +170,16 @@ namespace PeNaAreia.EditorTools
             light.intensity = 1.2f;
             light.shadows = LightShadows.Soft;
             lightGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+            var luzUrp = lightGo.AddComponent<UniversalAdditionalLightData>();
+            luzUrp.softShadowQuality = SoftShadowQuality.Medium;
             CenarioPraiaBuilder.Montar(light); // praia do Rio ao pôr do sol (troque o horário no componente do Sol)
+
+            // Pós-processamento global (perfil em Assets/Settings/Graficos/PosPraia.asset)
+            var posGo = new GameObject("PosProcessamento");
+            var volume = posGo.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 0f;
+            volume.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(GraficosURP.PerfilPos);
 
             // Areia (o CharacterController pisa neste collider)
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -172,7 +189,7 @@ namespace PeNaAreia.EditorTools
             ground.GetComponent<Renderer>().sharedMaterial = sand;
 
             BuildCourtLines(line);
-            BuildNet(net, post);
+            BuildNet(net, post, faixa, protecao);
 
             // Bola: física própria, sem collider da Unity
             var ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -231,7 +248,8 @@ namespace PeNaAreia.EditorTools
             visual.aparencia = look;
             visual.corUniforme = uniformColor;
             visual.esconderAoMontar = new[] { body, head };
-            athleteGo.AddComponent<PeNaAreia.Visual.AtletaAnimacao>();
+            var animacao = athleteGo.AddComponent<PeNaAreia.Visual.AtletaAnimacao>();
+            animacao.controlador = AnimacoesAtleta.Controlador();
             return athlete;
         }
 
@@ -240,9 +258,8 @@ namespace PeNaAreia.EditorTools
             var camGo = new GameObject("CameraTV");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
-            cam.fieldOfView = 40f;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            cam.fieldOfView = 36f;
+            ConfigurarCameraURP(cam);
             camGo.AddComponent<AudioListener>();
             var broadcast = camGo.AddComponent<BroadcastCamera>();
             broadcast.ball = ball;
@@ -253,8 +270,39 @@ namespace PeNaAreia.EditorTools
             return broadcast;
         }
 
+        /// <summary>Câmera com pós-processamento e anti-serrilhado SMAA (barato e bom para vídeo integrado).</summary>
+        static void ConfigurarCameraURP(Camera cam)
+        {
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.nearClipPlane = 0.2f;
+            cam.farClipPlane = 1500f;
+            cam.allowHDR = true;
+            UniversalAdditionalCameraData dados = cam.GetUniversalAdditionalCameraData();
+            dados.renderPostProcessing = true;
+            dados.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            dados.antialiasingQuality = AntialiasingQuality.High;
+            dados.renderShadows = true;
+            dados.requiresDepthOption = CameraOverrideOption.UsePipelineSettings;
+        }
+
+        /// <summary>
+        /// Gera a luz ambiente e o reflexo do céu da cena (sem lightmaps: só o ambiente).
+        /// Sem isso, materiais brilhantes (pele, bola, mar) refletem cinza.
+        /// </summary>
+        static void BakeAmbiente()
+        {
+            var config = new LightingSettings { name = "AmbientePraia", bakedGI = false, realtimeGI = false };
+            Lightmapping.lightingSettings = config;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            RenderSettings.defaultReflectionResolution = 128;
+            try { Lightmapping.Bake(); }
+            catch (System.Exception e) { Debug.LogWarning("Pé na Areia: bake do ambiente falhou: " + e.Message); }
+        }
+
         static void Save(UnityEngine.SceneManagement.Scene scene, string path)
         {
+            EditorSceneManager.SaveScene(scene, path);
+            BakeAmbiente();
             EditorSceneManager.SaveScene(scene, path);
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
             foreach (string p in new[] { MenuScenePath, MatchScenePath, ScenePath })
@@ -285,29 +333,42 @@ namespace PeNaAreia.EditorTools
             }
         }
 
-        static void BuildNet(Material netMaterial, Material postMaterial)
+        /// <summary>Rede de verdade: malha vazada de 10 cm, faixa branca em cima e embaixo, postes com proteção azul.</summary>
+        static void BuildNet(Material netMaterial, Material postMaterial, Material tapeMaterial, Material padMaterial)
         {
             var parent = new GameObject("Rede").transform;
             float span = Court.Width + 2f * Court.NetOverhang;
+            const float altura = 1f, celula = 0.1f;
 
-            var mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var mesh = GameObject.CreatePrimitive(PrimitiveType.Quad);
             mesh.name = "Malha";
             Object.DestroyImmediate(mesh.GetComponent<Collider>());
             mesh.transform.SetParent(parent, false);
-            mesh.transform.position = new Vector3(0f, Court.NetHeight - 0.5f, 0f);
-            mesh.transform.localScale = new Vector3(0.03f, 1f, span);
-            mesh.GetComponent<Renderer>().sharedMaterial = netMaterial;
+            mesh.transform.position = new Vector3(0f, Court.NetHeight - altura / 2f, 0f);
+            mesh.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            mesh.transform.localScale = new Vector3(span, altura, 1f);
+            var malha = mesh.GetComponent<Renderer>();
+            malha.sharedMaterial = netMaterial;
+            malha.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+            netMaterial.SetTextureScale("_BaseMap", new Vector2(span / celula, altura / celula));
 
-            foreach (float z in new[] { -span / 2f - 0.1f, span / 2f + 0.1f })
+            Peca(PrimitiveType.Cube, "FaixaSuperior", new Vector3(0f, Court.NetHeight - 0.035f, 0f), new Vector3(0.012f, 0.07f, span), tapeMaterial);
+            Peca(PrimitiveType.Cube, "FaixaInferior", new Vector3(0f, Court.NetHeight - altura + 0.025f, 0f), new Vector3(0.01f, 0.05f, span), tapeMaterial);
+            Peca(PrimitiveType.Cube, "Cabo", new Vector3(0f, Court.NetHeight - 0.01f, 0f), new Vector3(0.008f, 0.008f, span + 0.25f), postMaterial);
+
+            foreach (float z in new[] { -span / 2f - 0.12f, span / 2f + 0.12f })
             {
-                var p = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                p.name = "Poste";
-                Object.DestroyImmediate(p.GetComponent<Collider>());
-                p.transform.SetParent(parent, false);
-                p.transform.position = new Vector3(0f, (Court.NetHeight + 0.2f) / 2f, z);
-                p.transform.localScale = new Vector3(0.1f, (Court.NetHeight + 0.2f) / 2f, 0.1f);
-                p.GetComponent<Renderer>().sharedMaterial = postMaterial;
+                float alturaPoste = Court.NetHeight + 0.25f;
+                Peca(PrimitiveType.Cylinder, "Poste", new Vector3(0f, alturaPoste / 2f, z), new Vector3(0.09f, alturaPoste / 2f, 0.09f), postMaterial);
+                Peca(PrimitiveType.Cylinder, "Protecao", new Vector3(0f, 0.9f, z), new Vector3(0.22f, 0.9f, 0.22f), padMaterial);
+                Peca(PrimitiveType.Sphere, "Topo", new Vector3(0f, alturaPoste, z), Vector3.one * 0.11f, postMaterial);
             }
+
+            // Antenas brancas e vermelhas nas laterais da quadra
+            foreach (float z in new[] { -Court.HalfWidth, Court.HalfWidth })
+                for (int k = 0; k < 12; k++)
+                    Peca(PrimitiveType.Cylinder, "Antena", new Vector3(0f, Court.NetHeight - 1f + 0.075f + k * 0.15f, z),
+                        new Vector3(0.012f, 0.075f, 0.012f), k % 2 == 0 ? tapeMaterial : GetMaterial("AntenaVermelha", new Color(0.85f, 0.1f, 0.1f), 0.4f));
 
             // Parede invisível: o atleta não atravessa para o lado do adversário
             var wall = new GameObject("BarreiraDaRede");
@@ -315,23 +376,20 @@ namespace PeNaAreia.EditorTools
             var box = wall.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, 2f, 0f);
             box.size = new Vector3(0.2f, 4f, 30f);
-        }
 
-        static Material GetMaterial(string name, Color color)
-        {
-            string path = $"{MaterialFolder}/{name}.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
+            void Peca(PrimitiveType tipo, string nome, Vector3 pos, Vector3 escala, Material mat)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                material = new Material(shader);
-                AssetDatabase.CreateAsset(material, path);
+                var go = GameObject.CreatePrimitive(tipo);
+                go.name = nome;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(parent, false);
+                go.transform.position = pos;
+                go.transform.localScale = escala;
+                go.GetComponent<Renderer>().sharedMaterial = mat;
             }
-
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
-            EditorUtility.SetDirty(material);
-            return material;
         }
+
+        static Material GetMaterial(string name, Color color, float smoothness = 0.3f, float metallic = 0f) =>
+            MateriaisURP.Material($"{MaterialFolder}/{name}.mat", color, smoothness, metallic);
     }
 }
