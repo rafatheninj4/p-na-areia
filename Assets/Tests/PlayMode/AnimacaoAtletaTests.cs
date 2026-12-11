@@ -24,7 +24,10 @@ namespace PeNaAreia.Tests
                 Assert.IsNotNull(v.Animator.runtimeAnimatorController, v.name + " sem controlador de animação");
             }
 
-            Animator anim = visuais[0].Animator;
+            // Quem está sacando segura a bola com o braço para a frente (gesto procedural): testa outro atleta.
+            AtletaVisual parado = System.Array.Find(visuais, v => !v.GetComponent<PeNaAreia.Gameplay.AthleteController>().IsServing);
+            Assert.IsNotNull(parado, "algum atleta não está sacando");
+            Animator anim = parado.Animator;
             Transform braco = anim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             Transform cotovelo = anim.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Quaternion antes = braco.localRotation;
