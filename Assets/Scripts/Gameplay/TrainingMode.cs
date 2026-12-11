@@ -35,7 +35,7 @@ namespace PeNaAreia.Gameplay
         RallyRules rules;
         System.Random rng;
         InputAction toggleModeAction, restartAction;
-        GUIStyle boxStyle, bigStyle;
+        GUIStyle boxStyle, bigStyle, hintStyle;
 
         void Awake()
         {
@@ -216,6 +216,7 @@ namespace PeNaAreia.Gameplay
             {
                 boxStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, fontSize = 18, padding = new RectOffset(12, 12, 10, 10) };
                 bigStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 30, fontStyle = FontStyle.Bold };
+                hintStyle = HudDraw.HintStyle();
             }
 
             string mode = serveMode ? "Saque" : "Recepção";
@@ -230,11 +231,11 @@ namespace PeNaAreia.Gameplay
             DrawBar(new Rect(16, 196, 340, 14), athlete.Stamina01, "Stamina");
             if (athlete.IsServing) DrawBar(new Rect(16, 220, 340, 14), athlete.ServeCharge01, "Força do saque");
 
-            GUI.Label(new Rect(0, 40, Screen.width, 50), message, bigStyle);
+            HudDraw.Label(new Rect(0, 40, Screen.width, 50), message, bigStyle);
 
             if (GameSettings.ShowControlHints)
-                GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
-                "Mover: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Modo: R/direcional cima · Recomeçar: Backspace");
+                HudDraw.Hints(
+                "Mover: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Modo: R/direcional cima · Recomeçar: Backspace", hintStyle);
         }
 
         static void DrawBar(Rect rect, float value, string label)
@@ -245,7 +246,7 @@ namespace PeNaAreia.Gameplay
             GUI.color = new Color(1f, 0.75f, 0.2f);
             GUI.DrawTexture(fill, Texture2D.whiteTexture);
             GUI.color = old;
-            GUI.Label(new Rect(rect.xMax + 8, rect.y - 4, 160, 22), label);
+            HudDraw.Label(new Rect(rect.xMax + 8, rect.y - 4, 160, 22), label, GUI.skin.label);
         }
     }
 }

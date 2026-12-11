@@ -22,3 +22,6 @@
 *.aab
 .DS_Store
 *.slnx
+
+# Cenas temporárias do Test Runner
+/Assets/InitTestScene*.unity*
