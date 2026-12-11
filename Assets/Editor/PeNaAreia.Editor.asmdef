@@ -2,7 +2,11 @@
     "name": "PeNaAreia.Editor",
     "rootNamespace": "PeNaAreia.EditorTools",
     "references": [
-        "PeNaAreia.Runtime"
+        "PeNaAreia.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Editor",
+        "Unity.RenderPipelines.Universal.Editor"
     ],
     "includePlatforms": [
         "Editor"

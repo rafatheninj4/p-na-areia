@@ -28,6 +28,9 @@ namespace PeNaAreia.Gameplay
         public float nextRallyDelay = 2.2f;
 
         public bool RallyActive => referee != null && referee.InPlay && !waiting;
+
+        /// <summary>Disparado quando um time marca ponto (argumento: 0 = azul, 1 = vermelho). Usado pela animação de comemoração.</summary>
+        public event System.Action<int> PontoMarcado;
         public MatchScore Score => score;
 
         MatchScore score;
@@ -301,6 +304,7 @@ namespace PeNaAreia.Gameplay
             foreach (AthleteController a in athletes) a.CancelPending();
 
             ScoreEvent ev = score.AwardPoint(outcome.WinnerTeam);
+            PontoMarcado?.Invoke(outcome.WinnerTeam);
             string who = TeamNames[outcome.WinnerTeam];
             message = $"{outcome.Reason}  Ponto do {who}";
             subMessage = "";

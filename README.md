@@ -102,3 +102,13 @@ Quase tudo dá para ajustar no Inspector sem mexer em código:
 - **Bola:** gravidade, arrasto, efeito, quique na areia.
 - **Modo treino:** altura das bolas do lançador e tempo entre jogadas.
 - **Modo partida:** pontos por set, diferença, sets, troca de lado, precisão dos bots e levantamento automático.
+
+## Gráficos (URP)
+
+O jogo usa o **Universal Render Pipeline** com cor linear, HDR, sombras suaves, oclusão de ambiente (SSAO) e pós-processamento (ACES, bloom, cor de fim de tarde).
+Em Configurações → Vídeo há três níveis: **Leve**, **Médio** (padrão, pensado para vídeo integrado) e **Alto**.
+
+- Recriar tudo: menu **Pé na Areia → Configurar gráficos (URP)** e depois **Criar cena de partida 2x2**.
+- Céu e mar são shaders próprios (`Assets/Art/Ambiente/Shaders`). O horário (manhã, tarde, fim de tarde, noite) fica no componente **IluminacaoPraia**, no objeto **Sol**.
+- Animação dos atletas: clipes CC0 da Universal Animation Library (Quaternius) em `Assets/Art/Animacoes`, num Animator (parado, andar, trote, sprint, pulo, comemoração). Os gestos do futevôlei (pé, coxa, peito, cabeça, shark, saque) continuam procedurais, misturados por cima dos clipes.
+- Capturas para comparar o visual: **Pé na Areia → Capturar prévias do visual** (salva em `Docs/capturas/visual`).

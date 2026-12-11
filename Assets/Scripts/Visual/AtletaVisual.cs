@@ -22,7 +22,8 @@ namespace PeNaAreia.Visual
         public Animator Animator { get; private set; }
         public Transform Modelo { get; private set; }
 
-        static readonly int CorId = Shader.PropertyToID("_Color");
+        static readonly int CorId = Shader.PropertyToID("_Color");      // shader Standard (pipeline antigo)
+        static readonly int CorBaseId = Shader.PropertyToID("_BaseColor"); // URP Lit
         AparenciaAtleta montada;
         Color corMontada;
         bool montado;
@@ -128,6 +129,7 @@ namespace PeNaAreia.Visual
                     var bloco = new MaterialPropertyBlock();
                     r.GetPropertyBlock(bloco, i);
                     bloco.SetColor(CorId, cor.Value);
+                    bloco.SetColor(CorBaseId, cor.Value);
                     r.SetPropertyBlock(bloco, i);
                 }
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;

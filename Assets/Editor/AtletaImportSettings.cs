@@ -12,6 +12,9 @@ namespace PeNaAreia.EditorTools
     {
         const string Pasta = "Assets/Art/Characters/";
 
+        // Versão 2: reimporta os atletas no URP (materiais URP Lit e recorte por alfa).
+        public override uint GetVersion() => 2;
+
         void OnPreprocessModel()
         {
             if (!assetPath.StartsWith(Pasta)) return;
@@ -31,14 +34,33 @@ namespace PeNaAreia.EditorTools
             importer.optimizeGameObjects = false;
         }
 
-        /// <summary>Cabelo, sobrancelha e cílios usam textura com transparência: viram "Cutout" no shader Standard.</summary>
+        /// <summary>
+        /// Cabelo, sobrancelha e cílios usam textura com transparência: viram recorte por alfa (URP Lit com Alpha Clipping;
+        /// no pipeline antigo, "Cutout" do Standard). Pele e roupa ficam com acabamento acetinado.
+        /// </summary>
         void OnPostprocessMaterial(Material material)
         {
             if (!assetPath.StartsWith(Pasta)) return;
             string n = material.name.ToLowerInvariant();
             bool recorte = assetPath.Contains("/Hair/") || n.Contains("eyebrow") || n.Contains("eyelash");
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", recorte ? 0.25f : 0.35f);
-            if (!recorte || !material.HasProperty("_Mode")) return;
+            float brilho = recorte ? 0.25f : n.EndsWith(".body") ? 0.42f : 0.35f;
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", brilho);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", brilho);
+            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+            if (!recorte) return;
+
+            if (material.HasProperty("_AlphaClip"))
+            {
+                material.SetFloat("_AlphaClip", 1f);
+                material.SetFloat("_Cutoff", 0.45f);
+                material.SetFloat("_Surface", 0f);
+                material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+                material.EnableKeyword("_ALPHATEST_ON");
+                material.SetOverrideTag("RenderType", "TransparentCutout");
+                material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+                return;
+            }
+            if (!material.HasProperty("_Mode")) return;
             material.SetFloat("_Mode", 1f);
             material.SetFloat("_Cutoff", 0.45f);
             material.SetOverrideTag("RenderType", "TransparentCutout");
