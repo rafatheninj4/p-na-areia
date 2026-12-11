@@ -1,3 +1,4 @@
+using PeNaAreia.Core;
 using PeNaAreia.Gameplay;
 using UnityEngine;
 
@@ -57,7 +58,7 @@ namespace PeNaAreia.Visual
             if ((ev & BallEvent.HitGround) != 0) Soltar(new Vector3(posicao.x, 0.02f, posicao.z), 40, 3.2f, 0.6f);
         }
 
-        void AoTocar(int jogador, PeNaAreia.Core.TouchKind tipo, float qualidade)
+        void AoTocar(int jogador, TouchKind tipo, float qualidade)
         {
             foreach (AthleteController a in atletas)
                 if (a && a.playerId == jogador) { Soltar(a.transform.position, 10, 1.2f, 0.3f); return; }
