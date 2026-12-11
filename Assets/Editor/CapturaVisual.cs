@@ -1,12 +1,9 @@
-using System.Collections.Generic;
 using System.IO;
 using PeNaAreia.Gameplay;
 using PeNaAreia.Visual;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Animations;
-using UnityEngine.Playables;
 using UnityEngine.Rendering;
 
 namespace PeNaAreia.EditorTools
@@ -95,15 +92,12 @@ namespace PeNaAreia.EditorTools
                 Salvar(cam, "05_atleta_frente.png");
             }
 
-            LiberarGrafos();
             Debug.Log("Pé na Areia: capturas salvas em " + Path.GetFullPath(Pasta));
         }
 
-        static readonly List<PlayableGraph> Grafos = new List<PlayableGraph>();
-
         /// <summary>
-        /// Fora do Play, o Animator não roda sozinho: monta um PlayableGraph com o mesmo controlador
-        /// e avança o tempo à mão (é assim que a Timeline mostra prévias).
+        /// Fora do Play, o Animator não roda sozinho: aplica direto o clipe de locomoção mais próximo da velocidade
+        /// (SampleAnimation funciona em Humanoid no editor).
         /// </summary>
         static void Posar(AthleteController atleta, float velocidade, float tempo)
         {
@@ -113,24 +107,14 @@ namespace PeNaAreia.EditorTools
             visual.Montar();
             Animator anim = visual.Animator;
             if (!anim || !animacao || !animacao.controlador) return;
-            anim.applyRootMotion = false;
-
-            PlayableGraph grafo = PlayableGraph.Create("Captura " + atleta.name);
-            grafo.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            var saida = AnimationPlayableOutput.Create(grafo, "Pose", anim);
-            var ctrl = AnimatorControllerPlayable.Create(grafo, animacao.controlador);
-            saida.SetSourcePlayable(ctrl);
-            ctrl.SetFloat("Velocidade", velocidade);
-            grafo.Evaluate(0f);
-            const float passo = 1f / 30f;
-            for (float t = 0f; t < tempo; t += passo) grafo.Evaluate(passo);
-            Grafos.Add(grafo);
-        }
-
-        static void LiberarGrafos()
-        {
-            foreach (PlayableGraph g in Grafos) if (g.IsValid()) g.Destroy();
-            Grafos.Clear();
+            string nome = velocidade < 0.5f ? "Idle_Loop" : velocidade < 2.5f ? "Walk_Loop" : velocidade < 5f ? "Jog_Fwd_Loop" : "Sprint_Loop";
+            foreach (AnimationClip c in animacao.controlador.animationClips)
+                if (c.name == nome)
+                {
+                    anim.runtimeAnimatorController = animacao.controlador;
+                    c.SampleAnimation(anim.gameObject, tempo % c.length);
+                    return;
+                }
         }
 
         static RenderTexture Renderizar(Camera cam)
