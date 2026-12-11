@@ -24,6 +24,13 @@ namespace PeNaAreia.Tests
                 Assert.IsNotNull(v.Animator.runtimeAnimatorController, v.name + " sem controlador de animação");
             }
 
+            foreach (AtletaVisual v in visuais)
+            {
+                Transform b = v.Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), c = v.Animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                var ac = v.GetComponent<PeNaAreia.Gameplay.AthleteController>();
+                var st = v.Animator.GetCurrentAnimatorStateInfo(0);
+                Debug.Log($"DIAG {v.name} saque={ac.IsServing} toque='{ac.LastTouchLabel}' chao={ac.IsGrounded} estado={st.shortNameHash} dir={(c.position - b.position).normalized}");
+            }
             // Quem está sacando segura a bola com o braço para a frente (gesto procedural): testa outro atleta.
             AtletaVisual parado = System.Array.Find(visuais, v => !v.GetComponent<PeNaAreia.Gameplay.AthleteController>().IsServing);
             Assert.IsNotNull(parado, "algum atleta não está sacando");
