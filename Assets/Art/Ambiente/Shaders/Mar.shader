@@ -4,8 +4,8 @@ Shader "PeNaAreia/Mar"
     // brilho do sol, cor rasa perto da praia e espuma na arrebentação.
     Properties
     {
-        _CorFunda ("Cor funda", Color) = (0.02, 0.16, 0.24, 1)
-        _CorRasa ("Cor rasa", Color) = (0.10, 0.48, 0.52, 1)
+        _CorFunda ("Cor funda", Color) = (0.02, 0.2, 0.3, 1)
+        _CorRasa ("Cor rasa", Color) = (0.07, 0.52, 0.56, 1)
         _CorEspuma ("Espuma", Color) = (0.95, 0.96, 0.95, 1)
         _LinhaPraia ("Z da linha da praia", Float) = 43
         _LarguraRasa ("Largura da água rasa", Float) = 25
@@ -86,7 +86,7 @@ Shader "PeNaAreia/Mar"
                 float3 sol = luz.direction;
 
                 float3 reflexo = PNA_Ceu(normalize(r), sol, _CorZenite.rgb, _CorHorizonte.rgb, _CorSol.rgb,
-                                         _NuvemClara.rgb, _NuvemEscura.rgb, 1.0, _Cobertura, _Time.y, false);
+                                         _NuvemClara.rgb, _NuvemEscura.rgb, 1.0, _Cobertura * 0.6, _Time.y, false);
 
                 // Cor da água: rasa e esverdeada perto da areia, funda longe.
                 float dPraia = i.posWS.z - _LinhaPraia;

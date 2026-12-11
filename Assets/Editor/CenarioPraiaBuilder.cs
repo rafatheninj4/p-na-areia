@@ -67,14 +67,14 @@ namespace PeNaAreia.EditorTools
             // Morros ao longe, à direita: silhueta de pedras altas e uma serra baixa, já azuladas pela distância.
             Material morro = Mat("Morro", new Color(0.36f, 0.38f, 0.46f), 0f);
             Material morroPerto = Mat("MorroPerto", new Color(0.24f, 0.3f, 0.28f), 0f);
-            var pedra = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(170f, -10f, 330f), new Vector3(55f, 150f, 55f), morro);
+            var pedra = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(190f, -30f, 380f), new Vector3(50f, 120f, 50f), morro);
             pedra.transform.rotation = Quaternion.Euler(0f, 0f, -8f);
-            var pedra2 = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(128f, -12f, 345f), new Vector3(38f, 80f, 40f), morro);
+            var pedra2 = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(150f, -22f, 395f), new Vector3(36f, 66f, 38f), morro);
             pedra2.transform.rotation = Quaternion.Euler(0f, 0f, 10f);
             for (int i = 0; i < 6; i++)
             {
-                var serra = Primitiva(raiz, PrimitiveType.Sphere, "Serra", new Vector3(-320f + i * 70f, -30f, 520f + (i % 2) * 40f),
-                    new Vector3(140f, 90f + (i % 3) * 25f, 80f), morro);
+                var serra = Primitiva(raiz, PrimitiveType.Sphere, "Serra", new Vector3(-340f + i * 75f, -22f, 600f + (i % 2) * 40f),
+                    new Vector3(150f, 52f + (i % 3) * 14f, 80f), morro);
                 serra.transform.rotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? 6f : -5f));
             }
             var ilha = Primitiva(raiz, PrimitiveType.Sphere, "Ilha", new Vector3(-90f, -6f, 210f), new Vector3(40f, 22f, 24f), morroPerto);
