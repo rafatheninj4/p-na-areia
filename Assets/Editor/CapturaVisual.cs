@@ -19,13 +19,21 @@ namespace PeNaAreia.EditorTools
         const string Pasta = "Docs/capturas/visual";
         const int Largura = 1920, Altura = 1080;
 
+        /// <summary>Recria tudo (gráficos, animações, cenas) e captura. Usado pela linha de comando.</summary>
+        public static void GerarECapturar()
+        {
+            TrainingSceneBuilder.BuildAll();
+            Capturar();
+        }
+
         [MenuItem("Pé na Areia/Capturar prévias do visual")]
         public static void Capturar()
         {
             Directory.CreateDirectory(Pasta);
+            ShaderUtil.allowAsyncCompilation = false; // sem isso, a 1ª captura sai com shaders ainda compilando
             EditorSceneManager.OpenScene("Assets/Scenes/Partida2x2.unity");
             var cam = Object.FindAnyObjectByType<BroadcastCamera>().GetComponent<Camera>();
-            AthleteController[] atletas = Object.FindObjectsByType<AthleteController>(FindObjectsSortMode.InstanceID);
+            AthleteController[] atletas = Object.FindObjectsByType<AthleteController>();
             System.Array.Sort(atletas, (a, b) => a.playerId.CompareTo(b.playerId));
             BallBody bola = Object.FindAnyObjectByType<BallBody>();
 
@@ -46,6 +54,9 @@ namespace PeNaAreia.EditorTools
             if (marca) marca.gameObject.SetActive(false);
             var seta = GameObject.Find("VoceControla");
             if (seta) seta.SetActive(false);
+
+            // Aquecimento: carrega shaders e texturas antes da primeira foto.
+            for (int i = 0; i < 3; i++) Renderizar(cam).Release();
 
             // 1. Câmera de TV
             cam.transform.position = new Vector3(-1.8f, 6.2f, -16f);
@@ -71,6 +82,16 @@ namespace PeNaAreia.EditorTools
             cam.fieldOfView = 55f;
             Salvar(cam, "04_orla.png");
 
+            // 5. Retrato de frente do atleta azul 2, parado (confere a pose dos clipes e a pele)
+            Transform a2 = atletas.Length > 1 ? atletas[1].transform : null;
+            if (a2)
+            {
+                cam.transform.position = a2.position + a2.forward * 3.2f + Vector3.up * 1.25f;
+                cam.transform.LookAt(a2.position + Vector3.up * 1.0f);
+                cam.fieldOfView = 35f;
+                Salvar(cam, "05_atleta_frente.png");
+            }
+
             Debug.Log("Pé na Areia: capturas salvas em " + Path.GetFullPath(Pasta));
         }
 
@@ -92,13 +113,20 @@ namespace PeNaAreia.EditorTools
             for (float t = 0f; t < tempo; t += passo) anim.Update(passo);
         }
 
-        static void Salvar(Camera cam, string arquivo)
+        static RenderTexture Renderizar(Camera cam)
         {
             var rt = new RenderTexture(Largura, Altura, 24, RenderTextureFormat.ARGB32) { antiAliasing = 1 };
             rt.Create();
             var pedido = new RenderPipeline.StandardRequest { destination = rt };
             if (RenderPipeline.SupportsRenderRequest(cam, pedido)) RenderPipeline.SubmitRenderRequest(cam, pedido);
             else { cam.targetTexture = rt; cam.Render(); cam.targetTexture = null; }
+            return rt;
+        }
+
+        static void Salvar(Camera cam, string arquivo)
+        {
+            Renderizar(cam).Release();
+            RenderTexture rt = Renderizar(cam); // 2ª vez: o pós-processamento já tem o histórico do quadro anterior
 
             var anterior = RenderTexture.active;
             RenderTexture.active = rt;

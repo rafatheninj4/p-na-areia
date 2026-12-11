@@ -42,8 +42,9 @@ float3 PNA_Ceu(float3 dir, float3 sol, float3 zenite, float3 horizonte, float3 c
 
     if (comSol)
     {
-        float disco = smoothstep(1.0 - tamanhoSol * 0.0016, 1.0 - tamanhoSol * 0.0012, cosSol);
-        ceu += corSol * disco * 18.0;
+        // Disco de ~1,2 grau (maior que o real, para aparecer na câmera de TV).
+        float disco = smoothstep(1.0 - tamanhoSol * 0.00026, 1.0 - tamanhoSol * 0.00018, cosSol);
+        ceu += corSol * disco * 14.0;
     }
 
     // Nuvens num plano acima da câmera.

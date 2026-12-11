@@ -15,6 +15,8 @@ namespace PeNaAreia.Visual
 
         public Horario horario = Horario.PorDoSol;
         public Light sol;
+        [Tooltip("Luz de preenchimento sem sombra, do lado da câmera de TV: o atleta não fica em silhueta contra o sol")]
+        public Light preenchimento;
         [Tooltip("Refletores da quadra, ligados só à noite")] public Light[] refletores;
         [Tooltip("Material do céu (shader PeNaAreia/Ceu)")] public Material ceu;
         [Tooltip("Material do mar (shader PeNaAreia/Mar): recebe as cores do céu para o reflexo combinar")] public Material mar;
@@ -44,11 +46,11 @@ namespace PeNaAreia.Visual
                         luz = new Color(0.6f, 0.7f, 1f), zenite = new Color(0.01f, 0.015f, 0.04f), horizonte = new Color(0.05f, 0.06f, 0.12f),
                         corSol = new Color(0.5f, 0.6f, 0.9f), nuvemClara = new Color(0.12f, 0.13f, 0.18f), nuvemEscura = new Color(0.03f, 0.03f, 0.05f),
                         chao = new Color(0.08f, 0.07f, 0.06f) };
-                default: // pôr do sol (hora dourada): sol baixo do lado esquerdo do mar, luz rasante e quente
-                    return new Preset { elevacao = 14f, azimute = 135f, intensidade = 2.4f, ambiente = 0.95f, neblina = 0.0018f, nuvens = 0.5f, exposicaoCeu = 1f,
-                        luz = new Color(1f, 0.72f, 0.46f), zenite = new Color(0.16f, 0.22f, 0.48f), horizonte = new Color(1.1f, 0.62f, 0.36f),
-                        corSol = new Color(1.2f, 0.58f, 0.24f), nuvemClara = new Color(1.1f, 0.72f, 0.55f), nuvemEscura = new Color(0.42f, 0.36f, 0.5f),
-                        chao = new Color(0.72f, 0.52f, 0.34f) };
+                default: // fim de tarde (hora dourada): sol baixo do lado esquerdo do mar, céu ainda azul em cima
+                    return new Preset { elevacao = 20f, azimute = 125f, intensidade = 2.6f, ambiente = 1.05f, neblina = 0.0016f, nuvens = 0.42f, exposicaoCeu = 1f,
+                        luz = new Color(1f, 0.83f, 0.64f), zenite = new Color(0.13f, 0.3f, 0.7f), horizonte = new Color(1f, 0.76f, 0.56f),
+                        corSol = new Color(1.25f, 0.78f, 0.42f), nuvemClara = new Color(1.1f, 0.9f, 0.78f), nuvemEscura = new Color(0.52f, 0.52f, 0.64f),
+                        chao = new Color(0.72f, 0.56f, 0.38f) };
             }
         }
 
@@ -69,6 +71,14 @@ namespace PeNaAreia.Visual
                 sol.intensity = p.intensidade;
                 sol.shadows = LightShadows.Soft;
                 sol.shadowStrength = horario == Horario.Noite ? 0.5f : 0.92f;
+            }
+            if (preenchimento)
+            {
+                // Vem de trás da câmera (-z), um pouco de cima: simula o céu e a areia rebatendo luz no rosto.
+                preenchimento.transform.rotation = Quaternion.Euler(25f, -15f, 0f);
+                preenchimento.color = Color.Lerp(p.zenite, p.horizonte, 0.6f);
+                preenchimento.intensity = horario == Horario.Noite ? 0.1f : 0.55f;
+                preenchimento.shadows = LightShadows.None;
             }
             if (refletores != null)
                 foreach (Light l in refletores) if (l) l.enabled = horario == Horario.Noite;

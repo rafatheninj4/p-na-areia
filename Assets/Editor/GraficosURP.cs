@@ -213,20 +213,20 @@ namespace PeNaAreia.EditorTools
             tone.mode.Override(TonemappingMode.ACES);
 
             var bloom = Componente<Bloom>(perfil);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.55f);
+            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.45f);
             bloom.scatter.Override(0.72f);
-            bloom.tint.Override(new Color(1f, 0.88f, 0.75f));
+            bloom.tint.Override(new Color(1f, 0.93f, 0.85f));
             bloom.highQualityFiltering.Override(false);
 
             var cor = Componente<ColorAdjustments>(perfil);
-            cor.postExposure.Override(0.35f);
+            cor.postExposure.Override(0.25f);
             cor.contrast.Override(14f);
-            cor.saturation.Override(10f);
+            cor.saturation.Override(6f);
 
             var branco = Componente<WhiteBalance>(perfil);
-            branco.temperature.Override(8f);
-            branco.tint.Override(2f);
+            branco.temperature.Override(0f);
+            branco.tint.Override(0f);
 
             var smh = Componente<ShadowsMidtonesHighlights>(perfil);
             smh.shadows.Override(new Vector4(0.94f, 0.97f, 1.08f, 0f)); // sombras levemente azuladas
