@@ -46,6 +46,10 @@ O que já existe:
 
 Para testar: **Pé na Areia → Criar cena do menu** (ou "Criar todas as cenas" pela linha de comando), abra `Assets/Scenes/Menu` e aperte Play.
 
+## Agentes de IA
+
+Regras para Codex, OpenBot e Claude em [`AGENTS.md`](AGENTS.md). Como montar os agentes no PC: [Docs/agentes.md](Docs/agentes.md).
+
 ## Como abrir
 
 1. Instale o **Unity Hub** e o **Unity 6000.7.0f1** (a versão está em `ProjectSettings/ProjectVersion.txt`).
