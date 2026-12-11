@@ -44,7 +44,7 @@ namespace PeNaAreia.Gameplay
         string subMessage = "";
 
         InputAction newMatchAction, autoSetAction;
-        GUIStyle boxStyle, leftStyle, bigStyle, smallStyle;
+        GUIStyle boxStyle, leftStyle, bigStyle, smallStyle, hintStyle;
 
         static readonly string[] TeamNames = { "Azul", "Vermelho" };
 
@@ -348,7 +348,8 @@ namespace PeNaAreia.Gameplay
                 boxStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperCenter, fontSize = 20, richText = true, padding = new RectOffset(12, 12, 8, 8) };
                 leftStyle = new GUIStyle(boxStyle) { alignment = TextAnchor.UpperLeft, fontSize = 16 };
                 bigStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 30, fontStyle = FontStyle.Bold };
-                smallStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18 };
+                smallStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 20, fontStyle = FontStyle.Bold };
+                hintStyle = HudDraw.HintStyle();
             }
 
             string serve0 = score.ServingTeam == 0 && !score.IsOver ? "● " : "";
@@ -360,8 +361,8 @@ namespace PeNaAreia.Gameplay
                 $"<size=14>Set {score.SetIndex + 1} · até {score.TargetPoints} (2 de diferença)</size>{sets}",
                 boxStyle);
 
-            GUI.Label(new Rect(0, 110, Screen.width, 44), message, bigStyle);
-            GUI.Label(new Rect(0, 150, Screen.width, 30), subMessage, smallStyle);
+            HudDraw.Label(new Rect(0, 110, Screen.width, 44), message, bigStyle);
+            HudDraw.Label(new Rect(0, 150, Screen.width, 30), subMessage, smallStyle);
 
             if (controlled)
             {
@@ -374,12 +375,12 @@ namespace PeNaAreia.Gameplay
                     leftStyle);
                 DrawBar(new Rect(16, 120, 300, 14), controlled.Stamina01, "Stamina");
                 if (controlled.IsServing) DrawBar(new Rect(16, 144, 300, 14), controlled.ServeCharge01, "Força do saque");
-                if (pending.Length > 0) GUI.Label(new Rect(16, 164, 400, 24), pending.Trim(' ', '·'));
+                if (pending.Length > 0) HudDraw.Label(new Rect(16, 164, 400, 24), pending.Trim(' ', '·'), GUI.skin.label);
             }
 
             if (GameSettings.ShowControlHints)
-                GUI.Label(new Rect(16, Screen.height - 40, Screen.width - 32, 30),
-                "Mover/mirar: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Levantamento automático: T/Select");
+                HudDraw.Hints(
+                "Mover/mirar: WASD/analógico · Correr: Shift/RT · Dominar: J/A · Levantar: K/X · Cabecear: L/Y · Atacar/Sacar: Espaço/B · Levantamento automático: T/Select", hintStyle);
         }
 
         static void DrawBar(Rect rect, float value, string label)
@@ -390,7 +391,7 @@ namespace PeNaAreia.Gameplay
             GUI.color = new Color(1f, 0.75f, 0.2f);
             GUI.DrawTexture(fill, Texture2D.whiteTexture);
             GUI.color = old;
-            GUI.Label(new Rect(rect.xMax + 8, rect.y - 4, 160, 22), label);
+            HudDraw.Label(new Rect(rect.xMax + 8, rect.y - 4, 160, 22), label, GUI.skin.label);
         }
     }
 }
