@@ -11,7 +11,7 @@ namespace PeNaAreia.Tests
     public class AnimacaoAtletaTests
     {
         [UnityTest]
-        public IEnumerator AtletasUsamClipesEBracosFicamParaBaixo()
+        public IEnumerator AtletasUsamClipesEBracosSaemDaPoseDoModelo()
         {
             SceneManager.LoadScene("Partida2x2");
             yield return new WaitForSeconds(1.5f);
@@ -35,7 +35,11 @@ namespace PeNaAreia.Tests
             yield return new WaitForSeconds(0.4f);
 
             Assert.Greater(Quaternion.Angle(antes, braco.localRotation), 0.05f, "o braço deveria se mexer (respiração do clipe parado)");
-            Assert.Less(dir.y, -0.8f, $"no clipe parado o braço fica para baixo (pose do modelo tem os braços abertos). dir={dir}");
+            // Na pose do modelo (sem animação) o braço fica aberto uns 45° para o lado. Parado ou correndo, o clipe
+            // mantém o braço junto ao corpo, apontando para baixo ou para a frente.
+            Vector3 local = parado.transform.InverseTransformDirection(dir);
+            Assert.Less(Mathf.Abs(local.x), 0.45f, $"o braço não deveria estar aberto para o lado como na pose do modelo. dir={local}");
+            Assert.Less(local.y, 0f, $"o braço aponta para baixo. dir={local}");
         }
     }
 }
