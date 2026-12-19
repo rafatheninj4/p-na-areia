@@ -10,6 +10,10 @@ pasta, saida = args[0], args[1]
 modo = args[2] if len(args) > 2 else "grupo"
 modo_rosto = modo != "grupo"
 
+# Acessórios por atleta da prévia: (corpo, n-ésimo daquele corpo) -> nomes em Assets/Art/Characters/Acessorios
+ACESSORIOS = {("F", 0): ["Oculos", "Viseira", "Munhequeira", "Tornozeleira"], ("M", 0): ["Bone", "Munhequeira"],
+              ("F", 1): ["Tornozeleira"], ("M", 1): ["Oculos", "Munhequeira", "Tornozeleira"],
+              ("F", 2): ["Viseira", "Munhequeira"], ("M", 2): ["Viseira"]}
 # Mesmos valores de TonsDePele.Multiplicadores (Assets/Scripts/Core/Aparencia.cs).
 TONS = [0xFFFFFF, 0xF2D9C4, 0xE0BC9A, 0xC99A72, 0xA87650, 0x8A5A3A, 0x6E4429, 0x55331F]
 CORES = [(0.05, 0.25, 0.75), (0.95, 0.75, 0.05), (0.8, 0.1, 0.12)]
@@ -45,12 +49,50 @@ def tingir(mat, rgb, chave):
         b.inputs["Roughness"].default_value = 0.5
 
 
-def carregar(gid, x, tom, cor):
+PASTA_CHAR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "Art", "Characters"))
+CABELOS = {"F": ["Ponytail01", "Braid01", "Bob02", "Afro01"], "M": ["Short02", "Afro01", "Short04", "Short01"]}
+COR_CABELO = [(0.035, 0.022, 0.014), (0.12, 0.07, 0.035), (0.30, 0.18, 0.08), (0.02, 0.015, 0.012)]
+contagem = {"F": 0, "M": 0}
+
+
+def importar_em(caminho, x):
     antes = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=os.path.join(pasta, f"Atleta_{gid}.fbx"))
+    bpy.ops.import_scene.fbx(filepath=caminho)
     novos = [o for o in bpy.data.objects if o not in antes]
+    for o in novos:
+        if o.parent is None:
+            o.location.x += x
+    return novos
+
+
+def carregar(gid, x, tom, cor):
+    novos = importar_em(os.path.join(pasta, f"Atleta_{gid}.fbx"), x)
     rig = next(o for o in novos if o.type == "ARMATURE")
-    rig.location.x = x
+    # cabelo e acessórios (mesmo esqueleto, em pose de repouso)
+    i = contagem[gid]; contagem[gid] += 1
+    cab = CABELOS[gid][i % len(CABELOS[gid])]
+    extras = importar_em(os.path.join(PASTA_CHAR, "Hair", f"Cabelo_{gid}_{cab}.fbx"), x)
+    for o in extras:
+        if o.type == "MESH":
+            for j, m in enumerate(o.data.materials):
+                m = m.copy(); o.data.materials[j] = m
+                nt = m.node_tree
+                b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+                img = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
+                if img:
+                    nt.links.new(img.outputs["Alpha"], b.inputs["Alpha"])
+                tingir(m, COR_CABELO[i % len(COR_CABELO)], "cabelo")
+    pasta_ac = os.path.join(PASTA_CHAR, "Acessorios")
+    for nome in ACESSORIOS.get((gid, i), []):
+        caminho = os.path.join(pasta_ac, f"{nome}_{gid}.fbx")
+        if os.path.isfile(caminho):
+            for o in importar_em(caminho, x):
+                if o.type == "MESH":
+                    for j, m in enumerate(o.data.materials):
+                        if m.name.startswith("Uniforme"):
+                            m = m.copy(); o.data.materials[j] = m
+                            tingir(m, cor, "roupa")
+    novos += extras
     for o in novos:
         if o.type != "MESH":
             continue
