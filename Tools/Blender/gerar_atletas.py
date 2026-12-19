@@ -12,6 +12,8 @@ Saída:
   Assets/Art/Characters/Hair/Cabelo_<M|F>_<nome>.fbx  um cabelo por arquivo, no mesmo esqueleto
   ArtSource/Characters/Atleta_<M|F>.blend             arquivo-fonte para ajustes manuais
 Todas as peças usam o esqueleto "mixamo_unity" (Humanoid no Unity, compatível com animações Mixamo).
+
+Depois rode Tools/Blender/acabar_atletas.py: pele neutra com poros, uniforme gerado do corpo e texturas assadas.
 """
 import bpy, os
 

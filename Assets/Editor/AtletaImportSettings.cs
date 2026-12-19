@@ -13,7 +13,31 @@ namespace PeNaAreia.EditorTools
         const string Pasta = "Assets/Art/Characters/";
 
         // Versão 2: reimporta os atletas no URP (materiais URP Lit e recorte por alfa).
-        public override uint GetVersion() => 2;
+        // Versão 3: pele neutra + mapa normal de poros (Tools/Blender/acabar_atletas.py).
+        public override uint GetVersion() => 3;
+
+        /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
+        void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(Pasta) || !assetPath.EndsWith("_normal.png")) return;
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.NormalMap;
+        }
+
+        /// <summary>Liga o mapa normal da pele (pele_&lt;id&gt;_normal.png, ao lado do FBX) no material do corpo.</summary>
+        static void LigarNormalDaPele(Material material, string caminhoFbx)
+        {
+            string id = System.IO.Path.GetFileNameWithoutExtension(caminhoFbx).Replace("Atleta_", "");
+            string pasta = System.IO.Path.ChangeExtension(caminhoFbx, ".fbm");
+            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{pasta}/pele_{id}_normal.png");
+            if (!normal) return;
+            if (material.HasProperty("_BumpMap"))
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.SetFloat("_BumpScale", 1f);
+                material.EnableKeyword("_NORMALMAP");
+            }
+        }
 
         void OnPreprocessModel()
         {
@@ -47,6 +71,8 @@ namespace PeNaAreia.EditorTools
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", brilho);
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", brilho);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+            if (n.EndsWith(".body") && assetPath.StartsWith(Pasta + "Base/") && material.HasProperty("_BumpMap") && !material.GetTexture("_BumpMap"))
+                LigarNormalDaPele(material, assetPath);
             if (!recorte) return;
 
             if (material.HasProperty("_AlphaClip"))
