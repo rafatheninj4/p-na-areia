@@ -79,9 +79,10 @@ def carregar(gid, x, tom, cor):
                 nt = m.node_tree
                 b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
                 img = next((n for n in nt.nodes if n.type == "TEX_IMAGE"), None)
-                if img:
+                if img and not b.inputs["Alpha"].links:
                     nt.links.new(img.outputs["Alpha"], b.inputs["Alpha"])
-                tingir(m, COR_CABELO[i % len(COR_CABELO)], "cabelo")
+                if "Mechas" not in m.name:
+                    tingir(m, COR_CABELO[i % len(COR_CABELO)], "cabelo")
     pasta_ac = os.path.join(PASTA_CHAR, "Acessorios")
     for nome in ACESSORIOS.get((gid, i), []):
         caminho = os.path.join(pasta_ac, f"{nome}_{gid}.fbx")
@@ -151,7 +152,7 @@ chao.materials.append(m)
 if modo == "uniforme":
     elenco = [("F", -0.45, TONS[3], CORES[0]), ("M", 0.45, TONS[6], CORES[2])]
 elif modo_rosto:
-    elenco = [("F", -0.3, TONS[6], CORES[1]), ("M", 0.3, TONS[2], CORES[0])]
+    elenco = [("M", -0.3, TONS[2], CORES[0]), ("F", 0.3, TONS[6], CORES[1])]
 else:
     elenco = [("F", -2.5, TONS[0], CORES[1]), ("M", -1.5, TONS[2], CORES[0]), ("F", -0.5, TONS[4], CORES[2]),
               ("M", 0.5, TONS[5], CORES[1]), ("F", 1.5, TONS[6], CORES[0]), ("M", 2.5, TONS[7], CORES[2])]

@@ -19,6 +19,8 @@ um boneco, muda-se o script (um número, uma regra), não o arquivo .blend.
    - manchas e poros procedurais (ruído no espaço do objeto) assados em `pele_<id>_albedo.png` e `pele_<id>_normal.png`;
    - uniforme gerado do próprio corpo: campo com sinal define a região (top, biquíni, sunga), a malha do
      corpo é copiada, refinada, cortada, alisada, afastada 4–5 mm e ganha espessura; herda os pesos do esqueleto.
+2b. **Cabelo** — `Tools/Blender/gerar_cabelos.py`: mechas (tiras com textura de fios desenhada por código) por cima do
+   cabelo MakeHuman, que fica guardado em `ArtSource/Characters/Hair/` para poder rodar de novo.
 3. **Prévia** — `Tools/Blender/previa_atletas.py -- <pasta dos FBX> <saida.png> [grupo|rosto|uniforme]`
    monta como o jogo (tom multiplicando a pele, cor da dupla no uniforme) e renderiza em Cycles CPU.
 4. **Unity** — `Assets/Editor/AtletaImportSettings.cs` importa: Humanoid, `*_normal.png` vira mapa normal e
