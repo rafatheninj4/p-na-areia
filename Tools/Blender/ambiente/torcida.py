@@ -47,7 +47,7 @@ def andando(r):
 
 def sentado(r):
     dobrar(r, "Hips", (X, -17))                                              # tronco reclinado na lona
-    for s, l in ((1, "Left"), (-1, "Right")): dobrar(r, l + "UpLeg", (X, -68 + s * 2), (Y, s * 4)); dobrar(r, l + "Leg", (X, 39 - s * 2)); dobrar(r, l + "Foot", (X, -6)); dobrar(r, l + "Arm", (Y, s * 30), (X, -4)); dobrar(r, l + "ForeArm", (X, -46))
+    for s, l in ((1, "Left"), (-1, "Right")): dobrar(r, l + "UpLeg", (X, -68 + s * 2), (Y, s * 4)); dobrar(r, l + "Leg", (X, 39 - s * 2)); dobrar(r, l + "Foot", (X, -6)); dobrar(r, l + "Arm", (Y, s * 30), (X, -4)); dobrar(r, l + "ForeArm", (X, -22), (Z, -s * 14))
     dobrar(r, "Head", (X, 14), (Z, 12))
     z = lambda osso: (r.matrix_world @ r.pose.bones["mixamorig:" + osso].head).z
     for l in ("Left", "Right"):                                               # calcanhar na areia: abre ou fecha o joelho (o quadril fica a 30,5 cm do chão)
@@ -60,7 +60,7 @@ def de_brucos(r):
     alvo = lambda osso: (r.matrix_world @ r.pose.bones["mixamorig:" + osso].head).y
     peito = alvo("Spine2") - .085                                             # plano da canga (na pose em pé, a frente é -y)
     for s, l in ((1, "Left"), (-1, "Right")):
-        dobrar(r, l + "Arm", (Y, -s * 62)); dobrar(r, l + "ForeArm", (Y, -s * 70))
+        dobrar(r, l + "Shoulder", (Y, -s * 12)); dobrar(r, l + "Arm", (Y, -s * 78)); dobrar(r, l + "ForeArm", (Y, -s * 88))
         for osso, ponta in (("Arm", "ForeArm"), ("ForeArm", "Hand")):         # cotovelo e mão encostam na canga
             for _ in range(6):
                 falta = alvo(l + ponta) - peito
@@ -124,7 +124,7 @@ def bone(corpo):
             for m in range(M):
                 u = (m / (M - 1) - .5) * 2; f = k / (K - 1); ang = u * 1.12
                 p = c + r * 1.10 * np.array([math.sin(ang), -math.cos(ang), 0]) + (0, 0, .040 + .010 * math.cos(ang))
-                linha.append(bm.verts.new(p + np.array([math.sin(ang) * .012 * f, -f * .088 * math.sqrt(max(0, 1 - u * u * .92)), -f * .016 - .020 * u * u * f + dz * (1 - f * .4)])))
+                linha.append(bm.verts.new(p + np.array([math.sin(ang) * .012 * f, -f * .112 * math.sqrt(max(0, 1 - u * u * .92)), -f * .016 - .020 * u * u * f + dz * (1 - f * .4)])))
             aba[lado].append(linha)
         for k in range(K - 1):
             for m in range(M - 1): q = [aba[lado][k][m], aba[lado][k][m + 1], aba[lado][k + 1][m + 1], aba[lado][k + 1][m]]; bm.faces.new(q[::-1] if lado == 0 else q)
@@ -217,8 +217,8 @@ def gerar(nome, rig, molde):
     canga = "Canga" if apoio == "canga" else None
     if apoio == "canga":
         bmesh.ops.rotate(final, verts=final.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, "X"))     # de costas para cima, cabeça em -y
-        co = np.array([v.co for v in final.verts]); c = co.mean(0); tronco = (np.abs(co[:, 0] - c[0]) < .13) & (co[:, 1] > np.percentile(co[:, 1], 30)) & (co[:, 1] < np.percentile(co[:, 1], 75)); bmesh.ops.translate(final, verts=final.verts, vec=(-c[0], -(co[:, 1].min() + co[:, 1].max()) / 2, .012 - np.percentile(co[tronco, 2], 4)))
-        N = 9; P = [[final.verts.new(((i / (N - 1) - .5) * 1.05, (j / (N - 1) - .5) * 1.95, .008 + .010 * math.sin(i * 1.9 + j) * math.sin(j * 1.3))) for i in range(N)] for j in range(N)]
+        co = np.array([v.co for v in final.verts]); c = co.mean(0); tronco = (np.abs(co[:, 0] - c[0]) < .13) & (co[:, 1] > np.percentile(co[:, 1], 30)) & (co[:, 1] < np.percentile(co[:, 1], 75)); bmesh.ops.translate(final, verts=final.verts, vec=(-c[0], -(co[:, 1].min() + co[:, 1].max()) / 2, .050 - np.percentile(co[tronco, 2], 4)))
+        N = 9; P = [[final.verts.new(((i / (N - 1) - .5) * 1.05, (j / (N - 1) - .5) * 1.95, .040 + .010 * math.sin(i * 1.9 + j) * math.sin(j * 1.3))) for i in range(N)] for j in range(N)]
         for j in range(N - 1):
             for i in range(N - 1):
                 g = final.faces.new([P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]]); g.material_index = 1; g.smooth = True

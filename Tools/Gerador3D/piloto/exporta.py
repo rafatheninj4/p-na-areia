@@ -21,5 +21,35 @@ def limpa_pescoco(ob,masc,z0):
         q=b[int(((c-np.array(p.center[:]))**2).sum(1).argmin())][1]; m=sum(q)/len(q)
         for i in p.loop_indices: uv[i].uv=m
     print('pescoço:',len(ruins),'de',len(faces))
+# a regata embaixo do braço acompanha o tronco: senão estica como asa quando o braço sobe
+def solta_regata(ob,rig,masc):
+    me=ob.data; im=bpy.data.images.load(masc,check_existing=False); im.colorspace_settings.name='Non-Color'; L=im.size[0]; a=np.array(im.pixels[:],np.float32).reshape(L,L,-1)[...,:3]; bpy.data.images.remove(im)
+    k=[m.name.split('.')[0] for m in me.materials].index('Corpo'); uv=me.uv_layers.active.data; n=len(me.vertices); pano=np.zeros(n)
+    for p in me.polygons:
+        if p.material_index!=k: continue
+        for i in p.loop_indices: q=uv[i].uv; c=a[min(int(q[1]*L),L-1),min(int(q[0]*L),L-1)]; v=me.loops[i].vertex_index; pano[v]=max(pano[v],min(1,c[0]+c[1]))
+    co=np.array([v.co for v in me.vertices]); ed=np.array([e.vertices[:] for e in me.edges])
+    # vértices separados pela costura da UV ocupam o mesmo lugar: contam como um só
+    _,ig=np.unique(np.round(co,4),axis=0,return_inverse=True); ig=ig.ravel(); m=ig.max()+1; pn=np.zeros(m); np.maximum.at(pn,ig,pano); cg=np.zeros((m,3)); cg[ig]=co; eg=ig[ed]; eg=eg[eg[:,0]!=eg[:,1]]
+    # só o maior pedaço contínuo de pano: respingos da máscara no braço puxariam a mão junto
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    pp=(pn>.5); e2=eg[pp[eg].all(1)]; _,ilha=connected_components(coo_matrix((np.ones(len(e2)),(e2[:,0],e2[:,1])),shape=(m,m)),directed=False); pn=np.where(ilha==np.bincount(ilha[pp]).argmax(),pn,0)
+    grau=np.zeros(m); np.add.at(grau,eg.ravel(),1); vg={g.name:g for g in ob.vertex_groups}; W={g.index:np.zeros(n) for g in ob.vertex_groups}
+    for v in me.vertices:
+        for g in v.groups: W[g.group][v.index]=g.weight
+    alvo=W[vg['mixamorig:Spine2'].index]; muda=np.zeros(n)
+    for lado in('Left','Right'):
+        zA=rig.data.bones['mixamorig:'+lado+'Arm'].head_local.z; t=np.clip((zA-.03-cg[:,2])/.09,0,1); f=pn*t*t*(3-2*t)
+        for _ in range(4):
+            s=np.zeros(m); np.add.at(s,eg[:,0],f[eg[:,1]]); np.add.at(s,eg[:,1],f[eg[:,0]]); f=np.where(pn>.5,np.maximum(f*.5+.5*s/np.maximum(grau,1),f*.8),f*.6+.4*s/np.maximum(grau,1))
+        for osso in('Arm','ForeArm','Hand'):
+            i=vg['mixamorig:'+lado+osso].index; d=W[i]*np.where(cg[:,2]<zA,f,0)[ig]; W[i]-=d; muda+=d
+    alvo+=muda; mexe=np.nonzero(muda>1e-4)[0]
+    for g in ob.vertex_groups:
+        for i in mexe:
+            if W[g.index][i]>1e-4: g.add([int(i)],float(W[g.index][i]),'REPLACE')
+            else: g.remove([int(i)])
+    print('regata: pesos mudados em',len(mexe))
+solta_regata(bpy.data.objects['Atleta_M_Corpo'],bpy.data.objects['Atleta_M_Rig'],'/opt/tsg/run/Corpo_mascara.png')
 limpa_pescoco(bpy.data.objects['Atleta_M_Corpo'],'/opt/tsg/run/'+'Corpo_mascara.png',1.53)
 bpy.ops.export_scene.fbx(filepath=D+'Piloto_M.fbx',use_selection=True,object_types={'ARMATURE','MESH'},apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',axis_forward='-Z',axis_up='Y',add_leaf_bones=False,bake_anim=False,path_mode='RELATIVE',use_armature_deform_only=True)

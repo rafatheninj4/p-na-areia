@@ -31,7 +31,7 @@ namespace PeNaAreia.EditorTools
         public static IluminacaoPraia Montar(Light sol)
         {
             Directory.CreateDirectory(Pasta);
-            rng = new System.Random(7); visualAnterior = 0;
+            rng = new System.Random(7); proximoVisual[0] = 0; proximoVisual[1] = 2;
             MateriaisCenario.Atualizar();
             var raiz = new GameObject("CenarioPraia").transform;
 
@@ -266,12 +266,12 @@ namespace PeNaAreia.EditorTools
         /// <summary>Quantas combinações de pele, roupa e cabelo cada corpo tem (LOOKS em Tools/Blender/ambiente/torcida.py).</summary>
         const int VisuaisBanhista = 5;
         static readonly string[] CorposBanhista = { "BanhistaF1", "BanhistaF2", "BanhistaM1", "BanhistaM2" };
-        static int visualAnterior;
+        static readonly int[] proximoVisual = new int[2];
 
-        /// <summary>Uma pessoa parada (Tools/Blender/ambiente/torcida.py) com visual sorteado, nunca igual ao da pessoa anterior. giro 0 = de frente para o mar.</summary>
+        /// <summary>Uma pessoa parada (Tools/Blender/ambiente/torcida.py). Mulheres e homens percorrem os visuais em ordem, para não repetir gente perto. giro 0 = de frente para o mar.</summary>
         static void Banhista(string pose, Transform pai, float x, float z, float giro)
         {
-            int visual = visualAnterior = (visualAnterior + 1 + rng.Next(VisuaisBanhista - 1)) % VisuaisBanhista, canga = rng.Next(CoresCanga.Length);
+            int visual = proximoVisual[pose.EndsWith("F") ? 0 : 1]++ % VisuaisBanhista, canga = rng.Next(CoresCanga.Length);
             var troca = new Dictionary<string, Material> { ["Canga"] = MateriaisCenario.Tingido("Canga", canga.ToString(), CoresCanga[canga]) };
             foreach (string corpo in CorposBanhista) troca[corpo] = MateriaisCenario.Pegar(corpo + "_" + visual);
             Pousar("Banhista" + pose, pai, x, z, giro, R(0.95f, 1.04f), troca: troca);
