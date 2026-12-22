@@ -21,10 +21,13 @@ namespace PeNaAreia.Visual
         [Tooltip("Material do céu (shader PeNaAreia/Ceu)")] public Material ceu;
         [Tooltip("Material do mar (shader PeNaAreia/Mar): recebe as cores do céu para o reflexo combinar")] public Material mar;
 
+        [Tooltip("Materiais que acendem à noite (janelas dos prédios, lâmpadas)")] public Material[] acendemANoite;
+        [Tooltip("Cor de cada um deles aceso, na mesma ordem")] public Color[] corAcesa;
+
         public struct Preset
         {
             public float elevacao, azimute, intensidade, ambiente, neblina, nuvens, exposicaoCeu;
-            public Color luz, zenite, horizonte, corSol, nuvemClara, nuvemEscura, chao;
+            public Color luz, zenite, meio, horizonte, corSol, nuvemClara, nuvemEscura, chao;
         }
 
         public static Preset Dados(Horario h)
@@ -33,23 +36,23 @@ namespace PeNaAreia.Visual
             {
                 case Horario.Manha:
                     return new Preset { elevacao = 28f, azimute = 140f, intensidade = 2.6f, ambiente = 1f, neblina = 0.0016f, nuvens = 0.35f, exposicaoCeu = 1f,
-                        luz = new Color(1f, 0.93f, 0.84f), zenite = new Color(0.16f, 0.36f, 0.78f), horizonte = new Color(0.72f, 0.82f, 0.92f),
+                        luz = new Color(1f, 0.93f, 0.84f), zenite = new Color(0.16f, 0.36f, 0.78f), meio = new Color(0.5f, 0.68f, 0.88f), horizonte = new Color(0.72f, 0.82f, 0.92f),
                         corSol = new Color(1f, 0.85f, 0.65f), nuvemClara = new Color(1f, 0.97f, 0.94f), nuvemEscura = new Color(0.62f, 0.68f, 0.78f),
                         chao = new Color(0.62f, 0.52f, 0.38f) };
                 case Horario.Tarde:
                     return new Preset { elevacao = 52f, azimute = 150f, intensidade = 3.0f, ambiente = 1.05f, neblina = 0.0012f, nuvens = 0.3f, exposicaoCeu = 1f,
-                        luz = new Color(1f, 0.96f, 0.9f), zenite = new Color(0.12f, 0.32f, 0.8f), horizonte = new Color(0.66f, 0.8f, 0.95f),
+                        luz = new Color(1f, 0.96f, 0.9f), zenite = new Color(0.12f, 0.32f, 0.8f), meio = new Color(0.44f, 0.65f, 0.9f), horizonte = new Color(0.66f, 0.8f, 0.95f),
                         corSol = new Color(1f, 0.92f, 0.78f), nuvemClara = new Color(1f, 1f, 1f), nuvemEscura = new Color(0.6f, 0.66f, 0.76f),
                         chao = new Color(0.66f, 0.55f, 0.4f) };
                 case Horario.Noite:
                     return new Preset { elevacao = 35f, azimute = 220f, intensidade = 0.25f, ambiente = 0.35f, neblina = 0.004f, nuvens = 0.4f, exposicaoCeu = 0.5f,
-                        luz = new Color(0.6f, 0.7f, 1f), zenite = new Color(0.01f, 0.015f, 0.04f), horizonte = new Color(0.05f, 0.06f, 0.12f),
+                        luz = new Color(0.6f, 0.7f, 1f), zenite = new Color(0.01f, 0.015f, 0.04f), meio = new Color(0.025f, 0.035f, 0.08f), horizonte = new Color(0.05f, 0.06f, 0.12f),
                         corSol = new Color(0.5f, 0.6f, 0.9f), nuvemClara = new Color(0.12f, 0.13f, 0.18f), nuvemEscura = new Color(0.03f, 0.03f, 0.05f),
                         chao = new Color(0.08f, 0.07f, 0.06f) };
                 default: // fim de tarde (hora dourada): sol baixo do lado esquerdo do mar, céu ainda azul em cima
                     return new Preset { elevacao = 20f, azimute = 125f, intensidade = 2.6f, ambiente = 1.05f, neblina = 0.0016f, nuvens = 0.42f, exposicaoCeu = 1f,
-                        luz = new Color(1f, 0.83f, 0.64f), zenite = new Color(0.13f, 0.3f, 0.7f), horizonte = new Color(1f, 0.76f, 0.56f),
-                        corSol = new Color(1.25f, 0.78f, 0.42f), nuvemClara = new Color(1.1f, 0.9f, 0.78f), nuvemEscura = new Color(0.52f, 0.52f, 0.64f),
+                        luz = new Color(1f, 0.87f, 0.71f), zenite = new Color(0.13f, 0.34f, 0.7f), meio = new Color(0.62f, 0.74f, 0.86f), horizonte = new Color(1f, 0.8f, 0.62f),
+                        corSol = new Color(1.25f, 0.8f, 0.46f), nuvemClara = new Color(1.1f, 0.93f, 0.82f), nuvemEscura = new Color(0.56f, 0.58f, 0.68f),
                         chao = new Color(0.72f, 0.56f, 0.38f) };
             }
         }
@@ -76,16 +79,19 @@ namespace PeNaAreia.Visual
             {
                 // Vem de trás da câmera (-z), um pouco de cima: simula o céu e a areia rebatendo luz no rosto.
                 preenchimento.transform.rotation = Quaternion.Euler(25f, -15f, 0f);
-                preenchimento.color = Color.Lerp(p.zenite, p.horizonte, 0.6f);
-                preenchimento.intensity = horario == Horario.Noite ? 0.1f : 0.55f;
+                preenchimento.color = Color.Lerp(p.meio, p.horizonte, 0.6f);
+                preenchimento.intensity = horario == Horario.Noite ? 0.1f : 0.75f;
                 preenchimento.shadows = LightShadows.None;
             }
             if (refletores != null)
                 foreach (Light l in refletores) if (l) l.enabled = horario == Horario.Noite;
+            if (acendemANoite != null && corAcesa != null)
+                for (int i = 0; i < acendemANoite.Length && i < corAcesa.Length; i++)
+                    if (acendemANoite[i]) acendemANoite[i].SetColor("_EmissionColor", horario == Horario.Noite ? corAcesa[i] : Color.black);
 
             // Luz ambiente em três faixas (céu, horizonte, chão) e a sonda de ambiente montada à mão,
             // para funcionar mesmo sem "bake" de iluminação.
-            Color ceuAmb = Color.Lerp(p.zenite, p.horizonte, 0.35f) * p.ambiente;
+            Color ceuAmb = Color.Lerp(p.zenite, p.meio, 0.5f) * p.ambiente;
             Color horAmb = p.horizonte * 0.55f * p.ambiente;
             Color chaoAmb = p.chao * 0.45f * p.ambiente;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -103,7 +109,7 @@ namespace PeNaAreia.Visual
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = p.neblina;
-            RenderSettings.fogColor = Color.Lerp(p.horizonte, p.zenite, 0.25f) * 0.9f;
+            RenderSettings.fogColor = Color.Lerp(p.horizonte, p.meio, 0.5f) * 0.9f;
             RenderSettings.sun = sol;
 
             if (ceu)
@@ -126,6 +132,7 @@ namespace PeNaAreia.Visual
         static void AplicarCeu(Material m, Preset p, Vector3 paraOSol)
         {
             m.SetColor("_CorZenite", p.zenite);
+            m.SetColor("_CorMeio", p.meio);
             m.SetColor("_CorHorizonte", p.horizonte);
             m.SetColor("_CorSol", p.corSol);
             m.SetColor("_NuvemClara", p.nuvemClara);

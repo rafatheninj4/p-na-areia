@@ -24,16 +24,18 @@ namespace PeNaAreia.Visual
 
         static readonly int CorId = Shader.PropertyToID("_Color");      // shader Standard (pipeline antigo)
         static readonly int CorBaseId = Shader.PropertyToID("_BaseColor"); // URP Lit
+        static readonly int MapaBaseId = Shader.PropertyToID("_BaseMap");
         AparenciaAtleta montada;
         Color corMontada;
         bool montado;
+        readonly List<RenderTexture> pinturas = new List<RenderTexture>();
 
         void Awake() => Montar();
 
         void Update()
         {
             if (!montado || !aparencia.Equals(montada)) Montar();
-            else if (corMontada != corUniforme) AplicarCores();
+            else if (corMontada != corUniforme || pinturas.Exists(p => !p || !p.IsCreated())) AplicarCores();
         }
 
         /// <summary>Remonta o atleta. Chame depois de trocar a aparência (menu de personalização, online).</summary>
@@ -42,7 +44,9 @@ namespace PeNaAreia.Visual
             montado = true;
             montada = aparencia;
             if (!catalogo) return;
-            GameObject prefabCorpo = catalogo.ModeloDoCorpo(aparencia.corpo);
+            CatalogoAtletas.Cabelo cabelo = catalogo.BuscarCabelo(aparencia.cabelo);
+            GameObject atletaPronto = cabelo?.AtletaPronto(aparencia.corpo);
+            GameObject prefabCorpo = atletaPronto ? atletaPronto : catalogo.ModeloDoCorpo(aparencia.corpo);
             if (!prefabCorpo) return;
 
             if (Modelo) Apagar(Modelo.gameObject);
@@ -54,8 +58,7 @@ namespace PeNaAreia.Visual
             if (Animator) Animator.applyRootMotion = false;
             AlinharFrente();
 
-            CatalogoAtletas.Cabelo cabelo = catalogo.BuscarCabelo(aparencia.cabelo);
-            GameObject prefabCabelo = cabelo?.Para(aparencia.corpo);
+            GameObject prefabCabelo = atletaPronto ? null : cabelo?.Para(aparencia.corpo);
             if (prefabCabelo) VestirCabelo(prefabCabelo);
 
             if (esconderAoMontar != null)
@@ -67,7 +70,7 @@ namespace PeNaAreia.Visual
         }
 
         /// <summary>Gira o modelo para olhar para a frente do atleta, descobrindo a frente pelos quadris.</summary>
-        void AlinharFrente()
+        public void AlinharFrente()
         {
             if (!Animator || !Animator.isHuman) return;
             Transform l = Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
@@ -113,6 +116,7 @@ namespace PeNaAreia.Visual
         {
             corMontada = corUniforme;
             if (!Modelo) return;
+            PintarAtletaPronto();
             Color pele = Hex(TonsDePele.Multiplicadores[Mathf.Clamp(aparencia.tomPele, 0, TonsDePele.Quantidade - 1)]);
             foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
             {
@@ -124,7 +128,7 @@ namespace PeNaAreia.Visual
                     Color? cor = null;
                     if (n.StartsWith("Uniforme")) cor = corUniforme;
                     else if (n.EndsWith(".body")) cor = pele;
-                    else if (r.name == "Cabelo" && aparencia.corCabelo != 0) cor = Hex(aparencia.corCabelo);
+                    else if (r.name == "Cabelo" && aparencia.corCabelo != 0) cor = TingirCabelo(Hex(aparencia.corCabelo));
                     if (cor == null) continue;
                     var bloco = new MaterialPropertyBlock();
                     r.GetPropertyBlock(bloco, i);
@@ -135,6 +139,87 @@ namespace PeNaAreia.Visual
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             }
         }
+
+        void OnDestroy() => SoltarPinturas();
+
+        void SoltarPinturas()
+        {
+            foreach (RenderTexture p in pinturas)
+            {
+                if (!p) continue;
+                p.Release();
+                Apagar(p);
+            }
+            pinturas.Clear();
+        }
+
+        /// <summary>
+        /// Atletas prontos têm roupa, pele e cabelo nas mesmas texturas. As máscaras dizem o que é cada coisa: o tecido principal
+        /// recebe a cor da dupla, a onda recebe a cor de detalhe e a pele recebe o tom escolhido, mantendo dobras e sombras.
+        /// </summary>
+        void PintarAtletaPronto()
+        {
+            SoltarPinturas();
+            CatalogoAtletas.Cabelo item = catalogo ? catalogo.BuscarCabelo(aparencia.cabelo) : null;
+            if (item == null || !item.AtletaPronto(aparencia.corpo) || !catalogo.shaderUniforme) return;
+            Texture2D[] mascaras = item.Mascaras(aparencia.corpo);
+            if (mascaras == null || mascaras.Length == 0) return;
+
+            var pintor = new Material(catalogo.shaderUniforme);
+            pintor.SetColor("_CorPrincipal", corUniforme);
+            pintor.SetColor("_CorDetalhe", CorDetalhe(corUniforme));
+            pintor.SetVector("_TomPele", FatorDaPele(aparencia.tomPele));
+            foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i] || !mats[i].HasProperty(MapaBaseId)) continue;
+                    Texture original = mats[i].GetTexture(MapaBaseId);
+                    Texture2D mascara = System.Array.Find(mascaras, m => m && m.name.StartsWith(mats[i].name.Split(' ')[0] + "_"));
+                    if (!original || !mascara) continue;
+                    var bloco = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(bloco, i);
+                    bloco.SetTexture(MapaBaseId, Pintar(pintor, original, mascara));
+                    r.SetPropertyBlock(bloco, i);
+                }
+            }
+            Apagar(pintor);
+        }
+
+        RenderTexture Pintar(Material pintor, Texture original, Texture2D mascara)
+        {
+            var pintura = new RenderTexture(original.width, original.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+            {
+                name = "Pintura_" + original.name, useMipMap = true, autoGenerateMips = true, anisoLevel = 4, filterMode = FilterMode.Trilinear,
+            };
+            pintor.SetTexture("_Mascara", mascara);
+            RenderTexture ativa = RenderTexture.active;
+            Graphics.Blit(original, pintura, pintor);
+            RenderTexture.active = ativa;
+            pinturas.Add(pintura);
+            return pintura;
+        }
+
+        /// <summary>Tom de pele (índice em TonsDePele) com que as texturas dos atletas prontos foram pintadas.</summary>
+        public const byte TomDoAtletaPronto = 3;
+
+        /// <summary>Quanto multiplicar a pele pintada (em luz linear) para ela chegar ao tom pedido.</summary>
+        static Vector4 FatorDaPele(byte tom)
+        {
+            Color alvo = Hex(TonsDePele.Multiplicadores[Mathf.Clamp(tom, 0, TonsDePele.Quantidade - 1)]).linear;
+            Color pintado = Hex(TonsDePele.Multiplicadores[TomDoAtletaPronto]).linear;
+            return new Vector4(alvo.r / pintado.r, alvo.g / pintado.g, alvo.b / pintado.b, 1f);
+        }
+
+        /// <summary>Detalhe que combina com a dupla: laranja sobre cores frias, dourado sobre cores quentes.</summary>
+        static Color CorDetalhe(Color time) => time.r > time.b ? new Color(1f, 0.64f, 0.12f) : new Color(1f, 0.5f, 0.16f);
+
+        /// <summary>Cor média das texturas de cabelo (COR_MEDIA em Tools/Blender/gerar_cabelos.py).</summary>
+        static readonly Color CorMediaCabelo = new Color(66f / 255f, 45f / 255f, 32f / 255f);
+
+        /// <summary>A textura já é castanha e a cor multiplica: divide pela média para o cabelo sair na cor pedida, até loiro.</summary>
+        static Color TingirCabelo(Color c) => new Color(c.r / CorMediaCabelo.r, c.g / CorMediaCabelo.g, c.b / CorMediaCabelo.b, 1f);
 
         static Color Hex(uint rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
     }

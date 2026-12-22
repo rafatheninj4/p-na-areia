@@ -92,6 +92,77 @@ namespace PeNaAreia.EditorTools
                 Salvar(cam, "05_atleta_frente.png");
             }
 
+            // 9 e 10. Rostos de perto: um homem e uma mulher
+            for (int i = 0; i < 2 && i < atletas.Length; i++)
+            {
+                Transform cabeca = atletas[i].GetComponent<AtletaVisual>()?.Animator?.GetBoneTransform(HumanBodyBones.Head);
+                if (!cabeca) continue;
+                Vector3 rosto = cabeca.position + Vector3.up * 0.07f, frente = atletas[i].transform.forward;
+                cam.transform.position = rosto + (frente + atletas[i].transform.right * 0.45f).normalized * 1.15f + Vector3.up * 0.04f;
+                cam.transform.LookAt(rosto);
+                cam.fieldOfView = 30f;
+                Salvar(cam, i == 0 ? "09_rosto_azul_1.png" : "10_rosto_azul_2.png");
+            }
+
+            // 13 a 16. Dupla vermelha de corpo inteiro e de perto (confere a cor da dupla e o tom de pele)
+            for (int i = 2; i < 4 && i < atletas.Length; i++)
+            {
+                Transform v = atletas[i].transform;
+                Vector3 lado = (v.forward + v.right * 0.45f).normalized;
+                string nome = $"vermelho_{i - 1}";
+                cam.transform.position = v.position + lado * 3.4f + Vector3.up * 1.25f;
+                cam.transform.LookAt(v.position + Vector3.up * 0.95f);
+                cam.fieldOfView = 36f;
+                Salvar(cam, $"{9 + i * 2}_{nome}.png");
+                cam.transform.position = v.position + lado * 1.7f + Vector3.up * 1.6f;
+                cam.transform.LookAt(v.position + Vector3.up * 1.45f);
+                cam.fieldOfView = 34f;
+                Salvar(cam, $"{10 + i * 2}_{nome}_perto.png");
+            }
+
+            // 11. Plateia e guarda-sóis; 12. avenida, atrás da câmera de TV
+            cam.transform.position = new Vector3(-2f, 1.9f, 5.5f);
+            cam.transform.LookAt(new Vector3(-7f, 1.2f, 14f));
+            cam.fieldOfView = 45f;
+            Salvar(cam, "11_plateia.png");
+            cam.transform.position = new Vector3(6f, 3.2f, 2f);
+            cam.transform.LookAt(new Vector3(-14f, 5f, -30f));
+            cam.fieldOfView = 55f;
+            Salvar(cam, "12_avenida.png");
+
+            // 17 e 18. Costas da dupla azul (confere alças e decote de trás)
+            for (int i = 0; i < 2 && i < atletas.Length; i++)
+            {
+                Transform a = atletas[i].transform;
+                Vector3 lado = (-a.forward + a.right * 0.35f).normalized;
+                cam.transform.position = a.position + lado * 2.1f + Vector3.up * 1.75f;
+                cam.transform.LookAt(a.position + Vector3.up * 1.3f);
+                cam.fieldOfView = 34f;
+                Salvar(cam, $"{17 + i}_costas_azul_{i + 1}.png");
+            }
+
+            // 19 e 20. Quem parou para ver o jogo, de perto; 21 a 23. quem senta e quem deita, a pessoa mais próxima da quadra
+            for (int i = 0; i < 2; i++)
+            {
+                cam.transform.position = new Vector3(i == 0 ? -6.8f : 6.6f, 1.7f, 4.6f);
+                cam.transform.LookAt(new Vector3(i == 0 ? -6.8f : 6.6f, 0.95f, 10.8f));
+                cam.fieldOfView = 44f;
+                Salvar(cam, $"{19 + i}_plateia_perto_{i + 1}.png");
+            }
+            string[] poses = { "BanhistaSentaF", "BanhistaSentaM", "BanhistaDeitaF" };
+            for (int i = 0; i < poses.Length; i++)
+            {
+                Transform perto = null;
+                foreach (Transform t in Object.FindObjectsByType<Transform>())
+                    if (t.name.StartsWith(poses[i]) && (!perto || t.position.sqrMagnitude < perto.position.sqrMagnitude)) perto = t;
+                if (!perto) { Debug.LogWarning("Pé na Areia: ninguém na pose " + poses[i]); continue; }
+                Vector3 alvo = perto.position + Vector3.up * (i == 2 ? 0.2f : 0.55f);
+                cam.transform.position = alvo + new Vector3(1.9f, 0.75f, 1.9f);
+                cam.transform.LookAt(alvo);
+                cam.fieldOfView = 42f;
+                Salvar(cam, $"{21 + i}_{poses[i].Substring(8).ToLowerInvariant()}.png");
+            }
+
             // 6. Close de comemoração (câmera de cinema): baixo, com o fundo desfocado
             var cinema = GameObject.Find("PosCinema")?.GetComponent<UnityEngine.Rendering.Volume>();
             if (cinema && atletas.Length > 1)
@@ -136,6 +207,7 @@ namespace PeNaAreia.EditorTools
                 {
                     anim.runtimeAnimatorController = animacao.controlador;
                     c.SampleAnimation(anim.gameObject, tempo % c.length);
+                    visual.AlinharFrente(); // fora do Play, o clipe deixa o corpo virado ao contrário
                     return;
                 }
         }
@@ -146,18 +218,18 @@ namespace PeNaAreia.EditorTools
             for (int i = 0; i < 4; i++)
             {
                 Transform t = atletas[i].transform;
-                t.position = new Vector3(-3.6f + i * 2.4f, 0f, -2f);
-                t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, 1f)); // no editor o corpo sai virado ao contrário: assim a câmera pega a frente
+                t.position = new Vector3(-7.4f + i * 2f, 0f, -1f); // tudo num lado da quadra, para o poste não tapar
+                t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, -1f));
                 var visual = atletas[i].GetComponent<AtletaVisual>();
                 var animacao = atletas[i].GetComponent<AtletaAnimacao>();
                 if (!visual || !animacao || !animacao.controlador) continue;
                 visual.Montar();
                 visual.Animator.runtimeAnimatorController = animacao.controlador;
                 foreach (AnimationClip c in animacao.controlador.animationClips)
-                    if (c.name == poses[i].clipe) { c.SampleAnimation(visual.Animator.gameObject, Mathf.Min(poses[i].tempo, c.length)); break; }
+                    if (c.name == poses[i].clipe) { c.SampleAnimation(visual.Animator.gameObject, Mathf.Min(poses[i].tempo, c.length)); visual.AlinharFrente(); break; }
             }
-            cam.transform.position = new Vector3(0f, 1.7f, -9.5f);
-            cam.transform.LookAt(new Vector3(0f, 1.1f, -2f));
+            cam.transform.position = new Vector3(-4.4f, 1.7f, -8.5f);
+            cam.transform.LookAt(new Vector3(-4.4f, 1.1f, -1f));
             cam.fieldOfView = 34f;
             Salvar(cam, arquivo);
         }

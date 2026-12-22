@@ -48,7 +48,7 @@ namespace PeNaAreia.Tests
             for (int i = 0; i < 4; i++)
             {
                 Transform t = atletas[i].transform;
-                t.position = new Vector3(-3.6f + i * 2.4f, 0f, -2f);
+                t.position = new Vector3(-7.4f + i * 2f, 0f, -1f);
                 t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, -1f)); // de frente para a câmera
                 atletas[i].GetComponent<AtletaVisual>().Animator.applyRootMotion = false;
             }
@@ -90,8 +90,8 @@ namespace PeNaAreia.Tests
 
         static IEnumerator Foto(Camera cam, string arquivo)
         {
-            cam.transform.position = new Vector3(0f, 1.7f, -9.5f);
-            cam.transform.LookAt(new Vector3(0f, 1.1f, -2f));
+            cam.transform.position = new Vector3(-4.4f, 1.7f, -8.5f);
+            cam.transform.LookAt(new Vector3(-4.4f, 1.1f, -1f));
             cam.fieldOfView = 34f;
             Debug.Log("CAP foto " + arquivo);
             yield return null;

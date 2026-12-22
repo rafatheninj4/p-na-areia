@@ -1,124 +1,50 @@
+using System.Collections.Generic;
 using System.IO;
+using PeNaAreia.Core;
 using PeNaAreia.Visual;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace PeNaAreia.EditorTools
 {
     /// <summary>
-    /// Entorno da praia urbana do Rio, feito com formas simples enquanto não há modelos:
-    /// mar, calçadão, coqueiros, barracas, prédios ao longe e o céu de pôr do sol.
+    /// Praia urbana do Rio em volta da quadra: areia com relevo, mar, guarda-sóis, quiosques, posto, coqueiros, calçadão,
+    /// prédios e morros. Os modelos vêm de Tools/Blender/ambiente (feitos por código).
     /// A câmera de TV olha para o mar (+z); o calçadão fica atrás dela (-z).
     /// </summary>
     public static class CenarioPraiaBuilder
     {
         const string Pasta = "Assets/Materials/Praia";
+        const float ZCalcada = -28.2f, AlturaCalcada = 0.35f;
+
+        static System.Random rng;
+        static float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+
+        static readonly (Color a, Color b)[] CoresLona =
+        {
+            (new Color(0.95f, 0.95f, 0.92f), new Color(0.88f, 0.20f, 0.12f)), (new Color(0.97f, 0.78f, 0.14f), new Color(0.05f, 0.40f, 0.62f)),
+            (new Color(0.95f, 0.95f, 0.92f), new Color(0.04f, 0.45f, 0.42f)), (new Color(0.96f, 0.48f, 0.10f), new Color(0.96f, 0.48f, 0.10f)),
+            (new Color(0.95f, 0.95f, 0.92f), new Color(0.08f, 0.28f, 0.66f)), (new Color(0.93f, 0.36f, 0.46f), new Color(0.97f, 0.88f, 0.76f)),
+        };
 
         public static IluminacaoPraia Montar(Light sol)
         {
             Directory.CreateDirectory(Pasta);
+            rng = new System.Random(7); proximoVisual[0] = 0; proximoVisual[1] = 2;
+            MateriaisCenario.Atualizar();
             var raiz = new GameObject("CenarioPraia").transform;
 
             Material mar = MaterialMar();
-            Material areiaFora = MaterialAreia("AreiaFora", 220f, 70f);
-            Material calcadao = Mat("Calcadao", new Color(0.88f, 0.86f, 0.82f), 0.1f);
-            Material tronco = Mat("TroncoCoqueiro", new Color(0.42f, 0.33f, 0.24f), 0.05f);
-            Material folha = Mat("FolhaCoqueiro", new Color(0.16f, 0.36f, 0.12f), 0.25f);
-            Material lona = Mat("LonaBarraca", new Color(0.95f, 0.45f, 0.15f), 0.1f);
-            Material lona2 = Mat("LonaBarraca2", new Color(0.15f, 0.55f, 0.85f), 0.1f);
-            Material mastro = Mat("Mastro", new Color(0.9f, 0.9f, 0.88f), 0.3f);
-            Material[] predios =
-            {
-                Mat("Predio1", new Color(0.92f, 0.86f, 0.76f), 0.2f), Mat("Predio2", new Color(0.82f, 0.74f, 0.66f), 0.2f),
-                Mat("Predio3", new Color(0.7f, 0.72f, 0.74f), 0.3f), Mat("Predio4", new Color(0.95f, 0.92f, 0.88f), 0.2f),
-            };
+            Areia(raiz);
+            // O mar começa por baixo da areia: a linha da água é onde as duas superfícies se cruzam.
+            GameObject marGo = Cubo(raiz, "Mar", new Vector3(0f, -0.08f, 38f + 800f), new Vector3(4400f, 0.1f, 1600f), mar);
+            marGo.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
 
-            // Faixa de areia larga em volta da quadra e o mar no horizonte.
-            Cubo(raiz, "AreiaLarga", new Vector3(0f, -0.52f, 8f), new Vector3(220f, 1f, 70f), areiaFora);
-            // Areia molhada e escura na beira, mais lisa (reflete o céu), e uma faixa de transição.
-            Material molhada = MaterialAreia("AreiaMolhada", 220f, 6f);
-            MateriaisURP.Cor(molhada, new Color(0.62f, 0.52f, 0.42f));
-            molhada.SetFloat("_Smoothness", 0.62f);
-            Material umida = MaterialAreia("AreiaUmida", 220f, 4f);
-            MateriaisURP.Cor(umida, new Color(0.82f, 0.72f, 0.6f));
-            umida.SetFloat("_Smoothness", 0.3f);
-            Cubo(raiz, "AreiaUmida", new Vector3(0f, -0.512f, 35f), new Vector3(220f, 1f, 4f), umida).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Cubo(raiz, "AreiaMolhada", new Vector3(0f, -0.508f, 40.2f), new Vector3(220f, 1f, 6.4f), molhada).GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            // O mar começa um pouco antes da areia acabar: a espuma do shader marca a linha da praia (z = 43).
-            var marGo = Cubo(raiz, "Mar", new Vector3(0f, -0.08f, 241f), new Vector3(1600f, 0.1f, 400f), mar);
-            marGo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            // Calçadão com ondas pretas e brancas (faixas alternadas) atrás da câmera.
-            Material pedraPreta = Mat("PedraPreta", new Color(0.12f, 0.12f, 0.12f), 0.1f);
-            Cubo(raiz, "Calcadao", new Vector3(0f, -0.4f, -28f), new Vector3(220f, 1f, 8f), calcadao);
-            for (int i = -22; i <= 22; i++)
-                Cubo(raiz, "Onda", new Vector3(i * 5f, 0.11f, -28f + Mathf.Sin(i) * 1.5f), new Vector3(2.4f, 0.02f, 0.6f), pedraPreta);
-
-            // Coqueiros e barracas ao longo da areia.
-            var rng = new System.Random(7);
-            for (int i = 0; i < 14; i++)
-            {
-                float x = -65f + i * 10f + (float)rng.NextDouble() * 3f;
-                if (Mathf.Abs(x) < 14f) continue; // não tapa a quadra
-                Coqueiro(raiz, new Vector3(x, 0f, -21f + (float)rng.NextDouble() * 2f), tronco, folha, rng);
-            }
-            // Coqueiros também nas laterais, do lado do mar, para a câmera de TV ver.
-            foreach (float x in new[] { -34f, -27f, -19f, 21f, 29f, 37f })
-                Coqueiro(raiz, new Vector3(x + (float)rng.NextDouble() * 2f, 0f, 14f + (float)rng.NextDouble() * 9f), tronco, folha, rng);
-
-            for (int i = 0; i < 10; i++)
-            {
-                float x = -48f + i * 11f;
-                if (Mathf.Abs(x) < 13f) continue;
-                Barraca(raiz, new Vector3(x, 0f, 22f + (float)rng.NextDouble() * 6f), i % 2 == 0 ? lona : lona2, mastro);
-            }
-
-            // Morros ao longe, à direita: silhueta de pedras altas e uma serra baixa, já azuladas pela distância.
-            Material morro = Mat("Morro", new Color(0.36f, 0.38f, 0.46f), 0f);
-            Material morroPerto = Mat("MorroPerto", new Color(0.24f, 0.3f, 0.28f), 0f);
-            var pedra = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(190f, -30f, 380f), new Vector3(50f, 120f, 50f), morro);
-            pedra.transform.rotation = Quaternion.Euler(0f, 0f, -8f);
-            var pedra2 = Primitiva(raiz, PrimitiveType.Sphere, "Morro", new Vector3(150f, -22f, 395f), new Vector3(36f, 66f, 38f), morro);
-            pedra2.transform.rotation = Quaternion.Euler(0f, 0f, 10f);
-            for (int i = 0; i < 6; i++)
-            {
-                var serra = Primitiva(raiz, PrimitiveType.Sphere, "Serra", new Vector3(-340f + i * 75f, -22f, 600f + (i % 2) * 40f),
-                    new Vector3(150f, 52f + (i % 3) * 14f, 80f), morro);
-                serra.transform.rotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? 6f : -5f));
-            }
-            var ilha = Primitiva(raiz, PrimitiveType.Sphere, "Ilha", new Vector3(-90f, -6f, 210f), new Vector3(40f, 22f, 24f), morroPerto);
-            ilha.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
-
-            // Prédios nas pontas da orla, longe da câmera.
-            for (int i = 0; i < 24; i++)
-            {
-                float x = (i < 12 ? -1f : 1f) * (75f + (i % 12) * 9f);
-                float h = 18f + (float)rng.NextDouble() * 30f;
-                Cubo(raiz, "Predio", new Vector3(x, h / 2f - 0.5f, -45f - (float)rng.NextDouble() * 10f),
-                    new Vector3(8f, h, 10f), predios[i % predios.Length]);
-            }
-
-            // Refletores para o horário da noite.
-            var refletores = new Light[4];
-            // Dois do lado do mar e dois atrás da câmera de TV, para não tapar a quadra.
-            Vector3[] cantos = { new Vector3(-12f, 9f, -18f), new Vector3(12f, 9f, -18f), new Vector3(-12f, 9f, 10f), new Vector3(12f, 9f, 10f) };
-            for (int i = 0; i < 4; i++)
-            {
-                Cubo(raiz, "PosteRefletor", new Vector3(cantos[i].x, 4.5f, cantos[i].z), new Vector3(0.2f, 9f, 0.2f), mastro);
-                var go = new GameObject("Refletor");
-                go.transform.SetParent(raiz, false);
-                go.transform.position = cantos[i];
-                go.transform.LookAt(Vector3.zero);
-                var l = go.AddComponent<Light>();
-                l.type = LightType.Spot;
-                l.range = 30f;
-                l.spotAngle = 75f;
-                l.intensity = 2.2f;
-                l.color = new Color(1f, 0.96f, 0.88f);
-                l.enabled = false;
-                refletores[i] = l;
-            }
+            Orla(raiz);
+            Praia(raiz);
+            Horizonte(raiz);
+            Light[] refletores = TorresDeLuz(raiz);
 
             string caminhoCeu = Pasta + "/CeuPraia.mat";
             var ceu = AssetDatabase.LoadAssetAtPath<Material>(caminhoCeu);
@@ -142,104 +68,284 @@ namespace PeNaAreia.EditorTools
             ilum.refletores = refletores;
             ilum.ceu = ceu;
             ilum.mar = mar;
+            ilum.acendemANoite = new Material[MateriaisCenario.Noturnos.Count];
+            ilum.corAcesa = new Color[MateriaisCenario.Noturnos.Count];
+            for (int i = 0; i < ilum.acendemANoite.Length; i++) (ilum.acendemANoite[i], ilum.corAcesa[i]) = MateriaisCenario.Noturnos[i];
             ilum.horario = IluminacaoPraia.Horario.PorDoSol;
             ilum.Aplicar();
             return ilum;
         }
 
-        /// <summary>Coqueiro com tronco curvo que afina e folhas caídas em vários segmentos.</summary>
-        static void Coqueiro(Transform raiz, Vector3 base_, Material tronco, Material folha, System.Random rng)
+        // ---------------------------------------------------------------- areia
+
+        /// <summary>Z da beira da água em cada x. A mesma conta está em CeuPraia.hlsl (PNA_LinhaDaAgua): mude as duas juntas.</summary>
+        public static float LinhaDaAgua(float x) =>
+            43f + 1.3f * Mathf.Sin(x * 0.045f + 0.7f) + 0.7f * Mathf.Sin(x * 0.11f + 2.1f) + 0.3f * Mathf.Sin(x * 0.27f);
+
+        /// <summary>Altura da areia no ponto. Plana na quadra (onde o atleta pisa); montinhos em volta; desce para o mar.</summary>
+        public static float Altura(float x, float z)
         {
-            var c = new GameObject("Coqueiro").transform;
-            c.SetParent(raiz, false);
-            c.position = base_;
-            float altura = 7f + (float)rng.NextDouble() * 3.5f;
-            float curva = 0.8f + (float)rng.NextDouble() * 1.6f;
-            Vector3 lado = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f) * Vector3.right;
+            float fora = Mathf.Max(Mathf.Abs(x) - 13f, Mathf.Abs(z) - 8.5f);
+            float k = Mathf.SmoothStep(0f, 1f, fora / 7f) * (1f - Mathf.SmoothStep(0f, 1f, (z - 32f) / 6f));
+            float n = (Mathf.PerlinNoise(x * 0.11f + 40f, z * 0.13f + 40f) - 0.42f) * 0.42f
+                    + (Mathf.PerlinNoise(x * 0.37f + 90f, z * 0.41f + 20f) - 0.5f) * 0.16f;
+            float lombo = 0.26f * Mathf.Exp(-Mathf.Pow((z - 28f) / 4.5f, 2f));
+            float ateAgua = LinhaDaAgua(x) - z; // a água fica em y = -0,03
+            float mar = Mathf.Min(0f, -0.03f + (ateAgua > 0f ? 0.03f : 0.075f) * ateAgua);
+            float muro = 0.12f * Mathf.SmoothStep(0f, 1f, (-z - 17f) / 6f);
+            return k * n + lombo + mar + muro;
+        }
 
-            const int segmentos = 8;
-            Vector3 anterior = base_;
-            for (int i = 1; i <= segmentos; i++)
-            {
-                float t = (float)i / segmentos;
-                Vector3 ponto = base_ + Vector3.up * altura * t + lado * curva * t * t;
-                Vector3 meio = (anterior + ponto) * 0.5f;
-                float raio = Mathf.Lerp(0.42f, 0.24f, t);
-                var seg = Primitiva(c, PrimitiveType.Cylinder, "Tronco", meio, new Vector3(raio, (ponto - anterior).magnitude * 0.55f, raio), tronco);
-                seg.transform.up = (ponto - anterior).normalized;
-                anterior = ponto;
-            }
-            Vector3 topo = anterior;
-            Primitiva(c, PrimitiveType.Sphere, "Cocos", topo - Vector3.up * 0.35f, Vector3.one * 0.7f, tronco);
+        static void Areia(Transform raiz)
+        {
+            // Malha fina perto da quadra e larga nas pontas da praia.
+            var xs = new List<float>();
+            for (float x = 0f; x < 46f; x += 0.9f) xs.Add(x);
+            for (float x = 46f, passo = 1.5f; x < 430f; passo *= 1.12f, x += passo) xs.Add(x);
+            var todos = new List<float>();
+            for (int i = xs.Count - 1; i > 0; i--) todos.Add(-xs[i]);
+            todos.AddRange(xs);
+            var zs = new List<float>();
+            for (float z = -24.6f; z < 60f; z += 0.9f) zs.Add(z);
 
-            int folhas = 9;
-            for (int f = 0; f < folhas; f++)
-            {
-                float giro = f * 360f / folhas + (float)rng.NextDouble() * 18f;
-                float queda = (float)rng.NextDouble() * 20f;
-                Vector3 p = topo;
-                for (int s = 0; s < 4; s++)
+            int nx = todos.Count, nz = zs.Count;
+            var v = new Vector3[nx * nz];
+            var tri = new List<int>(nx * nz * 6);
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
                 {
-                    // Sai levemente para cima e vai caindo a cada segmento (Euler x positivo inclina para baixo).
-                    Quaternion dir = Quaternion.Euler(-25f + queda + s * 24f, giro, (s % 2 == 0 ? 6f : -6f));
-                    float comp = 1.05f - s * 0.12f, largura = 0.95f - s * 0.18f;
-                    Vector3 frente = dir * Vector3.forward;
-                    var folhaGo = Primitiva(c, PrimitiveType.Cube, "Folha", p + frente * comp * 0.5f, new Vector3(largura, 0.03f, comp), folha);
-                    folhaGo.transform.rotation = dir;
-                    p += frente * comp * 0.95f;
+                    v[j * nx + i] = new Vector3(todos[i], Altura(todos[i], zs[j]), zs[j]);
+                    if (i == nx - 1 || j == nz - 1) continue;
+                    int a = j * nx + i;
+                    tri.AddRange(new[] { a, a + nx, a + nx + 1, a, a + nx + 1, a + 1 });
                 }
+            string caminho = MateriaisCenario.PastaModelos + "/AreiaPraia.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(caminho);
+            bool nova = !mesh;
+            if (nova) mesh = new Mesh { name = "AreiaPraia" };
+            mesh.Clear();
+            mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = v;
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (nova) AssetDatabase.CreateAsset(mesh, caminho); else EditorUtility.SetDirty(mesh);
+
+            var go = new GameObject("AreiaDaPraia");
+            go.transform.SetParent(raiz, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = MaterialAreia();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            MateriaisCenario.MarcarEstatico(go);
+        }
+
+        /// <summary>Areia com shader próprio (PeNaAreia/Areia): sem repetição visível, molhada perto do mar, com as pegadas da partida.</summary>
+        public static Material MaterialAreia()
+        {
+            string caminho = Pasta + "/AreiaDaPraia.mat";
+            Shader shader = Shader.Find("PeNaAreia/Areia");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(caminho);
+            if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, caminho); }
+            m.shader = shader;
+            m.SetTexture("_BaseMap", MateriaisCenario.Textura("AreiaCor.jpg"));
+            m.SetTexture("_BumpMap", MateriaisCenario.Textura("AreiaNormal.png"));
+            m.SetTexture("_GraoMap", MateriaisCenario.Textura("GraosNormal.png"));
+            m.SetFloat("_ZSeca", 29f);
+            m.SetFloat("_ZMolhada", 41.5f);
+            m.SetColor("_CorMolhada", new Color(0.55f, 0.5f, 0.45f));
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        // ---------------------------------------------------------------- orla (atrás da câmera de TV)
+
+        static void Orla(Transform raiz)
+        {
+            var orla = Grupo(raiz, "Orla");
+            for (int i = -13; i <= 13; i++) MateriaisCenario.Modelo("TrechoOrla", orla, new Vector3(i * 20f, AlturaCalcada, ZCalcada), sombra: false);
+            for (int i = -7; i <= 7; i++)
+            {
+                float x = i * 18f + 6f;
+                MateriaisCenario.Modelo("PosteOrla", orla, new Vector3(x, AlturaCalcada, ZCalcada - 3.4f));
+                MateriaisCenario.Modelo("Banco", orla, new Vector3(x + 6f, AlturaCalcada, ZCalcada - 2.2f));
+                if (i % 2 == 0) MateriaisCenario.Modelo("Lixeira", orla, new Vector3(x + 9f, AlturaCalcada, ZCalcada - 2.4f));
+            }
+            // Coqueiros plantados na areia, encostados no calçadão. Nenhum na frente da câmera de TV.
+            string[] tipos = { "CoqueiroA", "CoqueiroB", "CoqueiroC" };
+            for (int i = 0; i < 26; i++)
+            {
+                float x = -125f + i * 10f + R(-2.5f, 2.5f);
+                if (Mathf.Abs(x) < 14f) continue;
+                Pousar(tipos[rng.Next(3)], orla, x, R(-22.5f, -18.5f), R(0f, 360f), R(0.9f, 1.15f));
+                Pousar("Restinga", orla, x + R(-2f, 2f), R(-23f, -20f), R(0f, 360f), R(0.9f, 1.5f), sombra: false);
+            }
+            Pousar("Quiosque", orla, -30f, -18.5f, 0f, 1f);
+            Pousar("Quiosque", orla, 38f, -18.5f, 20f, 1f);
+
+            Color[] pinturas = { new Color(0.78f, 0.79f, 0.8f), new Color(0.08f, 0.09f, 0.1f), new Color(0.55f, 0.06f, 0.05f), new Color(0.1f, 0.2f, 0.4f), new Color(0.92f, 0.92f, 0.9f) };
+            for (int i = 0; i < 18; i++)
+            {
+                int c = rng.Next(pinturas.Length);
+                MateriaisCenario.Modelo("Carro", orla, new Vector3(-104f + i * 12f + R(-3f, 3f), AlturaCalcada - 0.16f, ZCalcada - (i % 2 == 0 ? 9.6f : 16.6f)),
+                    i % 2 == 0 ? 90f : -90f, sombra: false, troca: new Dictionary<string, Material> { ["PinturaCarro"] = MateriaisCenario.Tingido("PinturaCarro", c.ToString(), pinturas[c]) });
+            }
+
+            // Paredão de prédios da avenida.
+            (string nome, float largura)[] predios = { ("PredioA", 20.4f), ("PredioD", 17f), ("PredioC", 23.8f), ("PredioB", 13.6f), ("PredioE", 17f) };
+            float px = -300f;
+            for (int i = 0; px < 300f; i++)
+            {
+                (string nome, float largura) = predios[(i * 2 + rng.Next(2)) % predios.Length];
+                MateriaisCenario.Modelo(nome, orla, new Vector3(px + largura / 2f, AlturaCalcada, ZCalcada - 33.5f), sombra: false);
+                px += largura + R(1.2f, 4.5f);
             }
         }
 
-        static void Barraca(Transform raiz, Vector3 base_, Material lona, Material mastro)
+        // ---------------------------------------------------------------- vida na areia
+
+        static void Praia(Transform raiz)
         {
-            var b = new GameObject("Barraca").transform;
-            b.SetParent(raiz, false);
-            Primitiva(b, PrimitiveType.Cylinder, "Mastro", base_ + Vector3.up * 1.2f, new Vector3(0.06f, 1.2f, 0.06f), mastro);
-            Primitiva(b, PrimitiveType.Cylinder, "Guarda-sol", base_ + Vector3.up * 2.35f, new Vector3(2.6f, 0.12f, 2.6f), lona);
-            Primitiva(b, PrimitiveType.Cube, "Cadeira", base_ + new Vector3(0.9f, 0.25f, -0.6f), new Vector3(0.5f, 0.5f, 0.6f), mastro);
+            var praia = Grupo(raiz, "Praia");
+            string[] tipos = { "CoqueiroA", "CoqueiroB", "CoqueiroC" };
+            // Coqueiros nas laterais, do lado do mar, para a câmera de TV ver. À esquerda ficam longe: a sombra comprida da tarde cairia na quadra.
+            foreach (float x in new[] { -58f, -50f, -43f, -36f, 21f, 30f, 37f, 45f })
+                Pousar(tipos[rng.Next(3)], praia, x + R(-1f, 1f), R(13f, 20f), R(0f, 360f), R(0.95f, 1.15f));
+
+            // Guarda-sóis em grupos, com cadeiras viradas para o mar, caixa térmica e prancha.
+            for (int i = 0; i < 34; i++)
+            {
+                float x = -76f + i * 4.6f + R(-1.3f, 1.3f), z = Mathf.Abs(x) < 15f ? R(20.5f, 31f) : R(16f, 32f);
+                if (Mathf.Abs(x - 25f) < 4f && z > 22f) continue; // lugar do posto
+                (Color a, Color b) = CoresLona[rng.Next(CoresLona.Length)];
+                int k = System.Array.IndexOf(CoresLona, (a, b));
+                var lona = new Dictionary<string, Material> { ["LonaA"] = MateriaisCenario.Tingido("LonaA", k.ToString(), a), ["LonaB"] = MateriaisCenario.Tingido("LonaB", k.ToString(), b) };
+                Pousar(i % 9 == 4 ? "GuardaSolFechado" : "GuardaSol", praia, x, z, R(0f, 360f), R(0.95f, 1.1f), troca: lona);
+                int cadeiras = 1 + rng.Next(3);
+                for (int c = 0; c < cadeiras; c++)
+                {
+                    int cor = rng.Next(4);
+                    Color[] listra = { new Color(0.1f, 0.36f, 0.66f), new Color(0.88f, 0.3f, 0.12f), new Color(0.12f, 0.48f, 0.34f), new Color(0.93f, 0.9f, 0.84f) };
+                    float cx = x - 0.9f + c * 0.95f + R(-0.1f, 0.1f), cz = z - 0.5f + R(-0.3f, 0.3f), giro = R(-28f, 28f);
+                    if (rng.Next(3) == 0) Banhista(rng.Next(2) == 0 ? "SentaF" : "SentaM", praia, cx, cz, giro);
+                    Pousar("Cadeira", praia, cx, cz, giro, 1f,
+                        troca: new Dictionary<string, Material> { ["LonaListra"] = MateriaisCenario.Tingido("LonaListra", cor.ToString(), listra[cor]) });
+                }
+                if (i % 3 == 0) Pousar("CaixaTermica", praia, x + 0.55f, z - 1.25f, R(0f, 360f), 1f);
+                if (i % 5 == 2)
+                {
+                    int cor = rng.Next(CoresPrancha.Length);
+                    Pousar("Prancha", praia, x + 1.7f, z + 0.4f, R(0f, 360f), 1f, afunda: 0.18f,
+                        troca: new Dictionary<string, Material> { ["PranchaA"] = MateriaisCenario.Tingido("PranchaA", cor.ToString(), CoresPrancha[cor]) });
+                }
+                if (i % 6 == 1) Banhista("DeitaF", praia, x + R(1.9f, 2.6f), z - R(0.2f, 1.4f), R(-60f, 60f));
+            }
+            Pousar("PostoSalvaVidas", praia, 25f, 27f, 0f, 1f);
+
+            // Quem parou para ver o jogo: um grupinho solto depois da linha, virado para a quadra.
+            (string pose, float x, float z)[] plateia =
+            {
+                ("PeF", -9.4f, 10.6f), ("PeM", -8.5f, 11.0f), ("VibraM", -5.2f, 10.4f), ("PeF", -4.3f, 11.2f), ("VibraF", 1.6f, 10.8f),
+                ("PeM", 2.6f, 10.5f), ("PeF", 6.4f, 11.1f), ("VibraM", 7.3f, 10.6f), ("PeM", 10.2f, 10.9f),
+            };
+            proximoVisual[0] = 0; proximoVisual[1] = 2;   // nesta ordem, vizinhos nunca usam a mesma roupa
+            foreach ((string pose, float x, float z) in plateia)
+                Banhista(pose, praia, x + R(-0.25f, 0.25f), z + R(-0.3f, 0.3f), Mathf.Atan2(-x * 0.6f, -z) * Mathf.Rad2Deg + R(-14f, 14f));
+
+            // Gente passeando na areia firme, perto da água, para um lado e para o outro.
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -52f + i * 12.5f + R(-4f, 4f), lado = rng.Next(2) == 0 ? 90f : -90f;
+                float z = LinhaDaAgua(x) - R(1.5f, 6f);
+                Banhista(rng.Next(2) == 0 ? "AndaF" : "AndaM", praia, x, z, lado + R(-8f, 8f));
+                if (i % 3 == 0) Banhista("AndaM", praia, x + 0.2f, z + 0.8f, lado + R(-5f, 5f));
+            }
         }
 
-        static GameObject Cubo(Transform pai, string nome, Vector3 pos, Vector3 escala, Material mat) =>
-            Primitiva(pai, PrimitiveType.Cube, nome, pos, escala, mat);
+        static readonly Color[] CoresPrancha = { new Color(0.98f, 0.8f, 0.16f), new Color(0.93f, 0.93f, 0.9f), new Color(0.12f, 0.5f, 0.62f), new Color(0.9f, 0.34f, 0.2f) };
+        static readonly Color[] CoresCanga = { new Color(0.85f, 0.22f, 0.16f), new Color(0.08f, 0.3f, 0.6f), new Color(0.95f, 0.72f, 0.15f), new Color(0.06f, 0.42f, 0.36f), new Color(0.9f, 0.45f, 0.55f) };
+        /// <summary>Quantas combinações de pele, roupa e cabelo cada corpo tem (LOOKS em Tools/Blender/ambiente/torcida.py).</summary>
+        const int VisuaisBanhista = 5;
+        static readonly string[] CorposBanhista = { "BanhistaF1", "BanhistaF2", "BanhistaM1", "BanhistaM2" };
+        static readonly int[] proximoVisual = new int[2];
 
-        static GameObject Primitiva(Transform pai, PrimitiveType tipo, string nome, Vector3 pos, Vector3 escala, Material mat)
+        /// <summary>Uma pessoa parada (Tools/Blender/ambiente/torcida.py). Mulheres e homens percorrem os visuais em ordem, para não repetir gente perto. giro 0 = de frente para o mar.</summary>
+        static void Banhista(string pose, Transform pai, float x, float z, float giro)
         {
-            var go = GameObject.CreatePrimitive(tipo);
+            int visual = proximoVisual[pose.EndsWith("F") ? 0 : 1]++ % VisuaisBanhista, canga = rng.Next(CoresCanga.Length);
+            var troca = new Dictionary<string, Material> { ["Canga"] = MateriaisCenario.Tingido("Canga", canga.ToString(), CoresCanga[canga]) };
+            foreach (string corpo in CorposBanhista) troca[corpo] = MateriaisCenario.Pegar(corpo + "_" + visual);
+            Pousar("Banhista" + pose, pai, x, z, giro, R(0.95f, 1.04f), troca: troca);
+        }
+
+        static void Horizonte(Transform raiz)
+        {
+            var h = Grupo(raiz, "Horizonte");
+            void Longe(string nome, float x, float z, float giro, float escala) => MateriaisCenario.Modelo(nome, h, new Vector3(x, -0.5f, z), giro, escala, sombra: false);
+            Longe("MorroPao", 205f, 560f, 8f, 0.85f);
+            Longe("MorroDois", 395f, 330f, 50f, 1f);     // de lado para a quadra: de ponta vira um cone
+            Longe("MorroDois", -430f, 260f, -59f, 0.8f);
+            Longe("Serra", -250f, 820f, -6f, 1.1f);
+            Longe("Serra", 480f, 860f, 12f, 1.2f);
+            Longe("Serra", 780f, 70f, 90f, 1f);           // fecha o fim da praia dos dois lados
+            Longe("Serra", -780f, 40f, -90f, 1f);
+            Longe("Ilha", -92f, 270f, 14f, 1f);
+            Longe("Ilha", 60f, 640f, 160f, 1.3f);
+            Longe("Veleiro", -48f, 128f, 60f, 1f);
+            Longe("Veleiro", 36f, 210f, -75f, 1.1f);
+            Longe("Veleiro", 92f, 165f, 100f, 1f);
+        }
+
+        static Light[] TorresDeLuz(Transform raiz)
+        {
+            // Duas torres do lado do mar e duas atrás da câmera de TV, para não tapar a quadra.
+            Vector3[] cantos = { new Vector3(-13.5f, 0f, -18.5f), new Vector3(13.5f, 0f, -18.5f), new Vector3(-13.5f, 0f, 11.5f), new Vector3(13.5f, 0f, 11.5f) };
+            var luzes = new Light[4];
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 c = cantos[i];
+                float giro = Mathf.Atan2(-c.x, -c.z) * Mathf.Rad2Deg;
+                Pousar("TorreLuz", raiz, c.x, c.z, giro, 1f);
+                var go = new GameObject("Refletor");
+                go.transform.SetParent(raiz, false);
+                go.transform.position = new Vector3(c.x, 9.1f, c.z) + Quaternion.Euler(0f, giro, 0f) * new Vector3(0f, 0f, 0.4f);
+                go.transform.LookAt(Vector3.zero);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.range = 34f;
+                l.spotAngle = 75f;
+                l.intensity = 2.2f;
+                l.color = new Color(1f, 0.96f, 0.88f);
+                l.enabled = false;
+                luzes[i] = l;
+            }
+            return luzes;
+        }
+
+        // ---------------------------------------------------------------- ajudas
+
+        static Transform Grupo(Transform pai, string nome)
+        {
+            var t = new GameObject(nome).transform;
+            t.SetParent(pai, false);
+            return t;
+        }
+
+        /// <summary>Põe um modelo em cima da areia, na altura do relevo.</summary>
+        static GameObject Pousar(string nome, Transform pai, float x, float z, float giro, float escala, bool sombra = true, float afunda = 0.02f, Dictionary<string, Material> troca = null) =>
+            MateriaisCenario.Modelo(nome, pai, new Vector3(x, Altura(x, z) - afunda, z), giro, escala, sombra: sombra, troca: troca);
+
+        static GameObject Cubo(Transform pai, string nome, Vector3 pos, Vector3 escala, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = nome;
             Object.DestroyImmediate(go.GetComponent<Collider>());
             go.transform.SetParent(pai, false);
             go.transform.position = pos;
             go.transform.localScale = escala;
-            var r = go.GetComponent<Renderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = escala.magnitude > 60f ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
-            go.isStatic = true;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            MateriaisCenario.MarcarEstatico(go);
             return go;
-        }
-
-        static Material Mat(string nome, Color cor, float brilho) => MateriaisURP.Material($"{Pasta}/{nome}.mat", cor, brilho);
-
-        /// <summary>Areia com textura gerada: o tiling acompanha o tamanho do objeto (1 repetição a cada 4 m).</summary>
-        public static Material MaterialAreia(string nome, float largura, float profundidade)
-        {
-            Material m = MateriaisURP.Material($"{Pasta}/{nome}.mat", Color.white, 0.12f);
-            MateriaisURP.TexturasAreia(out Texture2D cor, out Texture2D normal, out Texture2D graos);
-            m.SetTexture("_BaseMap", cor);
-            m.SetTexture("_BumpMap", normal);
-            m.SetFloat("_BumpScale", 0.8f);
-            m.EnableKeyword("_NORMALMAP");
-            m.SetTextureScale("_BaseMap", new Vector2(largura / 4f, profundidade / 4f));
-            if (m.HasProperty("_DetailNormalMap"))
-            {
-                m.SetTexture("_DetailNormalMap", graos);
-                m.SetFloat("_DetailNormalMapScale", 0.6f);
-                m.SetTextureScale("_DetailAlbedoMap", new Vector2(largura / 0.6f, profundidade / 0.6f));
-                m.EnableKeyword("_DETAIL_MULX2");
-            }
-            m.SetFloat("_Smoothness", 0.12f);
-            EditorUtility.SetDirty(m);
-            return m;
         }
 
         static Material MaterialMar()
@@ -247,13 +353,16 @@ namespace PeNaAreia.EditorTools
             string caminho = Pasta + "/Mar.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(caminho);
             Shader shader = Shader.Find("PeNaAreia/Mar");
-            if (!shader) return Mat("Mar", new Color(0.12f, 0.42f, 0.55f), 0.9f);
+            if (!shader) return MateriaisURP.Material(caminho, new Color(0.12f, 0.42f, 0.55f), 0.9f);
             if (!m)
             {
                 m = new Material(shader);
                 AssetDatabase.CreateAsset(m, caminho);
             }
             m.shader = shader;
+            m.SetColor("_CorFunda", new Color(0.03f, 0.24f, 0.34f));
+            m.SetColor("_CorRasa", new Color(0.16f, 0.55f, 0.55f));
+            m.SetFloat("_LarguraRasa", 30f);
             EditorUtility.SetDirty(m);
             return m;
         }

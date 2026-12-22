@@ -4,6 +4,7 @@ Shader "PeNaAreia/Ceu"
     Properties
     {
         _CorZenite ("Cor do zênite", Color) = (0.28, 0.36, 0.62, 1)
+        _CorMeio ("Cor do meio", Color) = (0.62, 0.74, 0.86, 1)
         _CorHorizonte ("Cor do horizonte", Color) = (1.0, 0.62, 0.38, 1)
         _CorSol ("Cor do sol", Color) = (1.0, 0.55, 0.25, 1)
         _NuvemClara ("Nuvem iluminada", Color) = (1.0, 0.78, 0.62, 1)
@@ -26,7 +27,7 @@ Shader "PeNaAreia/Ceu"
             #include "CeuPraia.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _CorZenite, _CorHorizonte, _CorSol, _NuvemClara, _NuvemEscura, _DirecaoSol;
+                float4 _CorZenite, _CorMeio, _CorHorizonte, _CorSol, _NuvemClara, _NuvemEscura, _DirecaoSol;
                 float _TamanhoSol, _Cobertura, _Exposicao;
             CBUFFER_END
 
@@ -44,7 +45,7 @@ Shader "PeNaAreia/Ceu"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 dir = normalize(i.dir);
-                float3 c = PNA_Ceu(dir, normalize(_DirecaoSol.xyz), _CorZenite.rgb, _CorHorizonte.rgb, _CorSol.rgb,
+                float3 c = PNA_Ceu(dir, normalize(_DirecaoSol.xyz), _CorZenite.rgb, _CorMeio.rgb, _CorHorizonte.rgb, _CorSol.rgb,
                                    _NuvemClara.rgb, _NuvemEscura.rgb, _TamanhoSol, _Cobertura, _Time.y, true);
                 return half4(c * _Exposicao, 1);
             }

@@ -22,3 +22,6 @@
 *.aab
 .DS_Store
 *.slnx
+
+# Python
+__pycache__/

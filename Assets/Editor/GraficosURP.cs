@@ -144,8 +144,8 @@ namespace PeNaAreia.EditorTools
             Definir(so, "m_ShadowCascadeCount", n.cascatas);
             Definir(so, "m_Cascade2Split", 0.3f);
             Definir(so, "m_Cascade4Split", new Vector3(0.08f, 0.22f, 0.5f));
-            Definir(so, "m_ShadowDepthBias", 0.8f);
-            Definir(so, "m_ShadowNormalBias", 0.6f);
+            Definir(so, "m_ShadowDepthBias", 0.35f);
+            Definir(so, "m_ShadowNormalBias", 0.25f);
             Definir(so, "m_SoftShadowsSupported", n.sombrasSuaves);
             Definir(so, "m_SoftShadowQuality", 2); // médio
             Definir(so, "m_SupportsDynamicBatching", false);
@@ -223,8 +223,8 @@ namespace PeNaAreia.EditorTools
 
             var cor = Componente<ColorAdjustments>(perfil);
             cor.postExposure.Override(0.25f);
-            cor.contrast.Override(18f);
-            cor.saturation.Override(14f); // realismo estilizado: cores vivas como no 3on3
+            cor.contrast.Override(14f);
+            cor.saturation.Override(6f); // vivo, mas natural: com mais que isso a areia fica laranja
 
             var branco = Componente<WhiteBalance>(perfil);
             branco.temperature.Override(0f);
