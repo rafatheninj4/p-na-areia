@@ -41,10 +41,10 @@ Material:
     - _Marcas: 1
     - _Relevo: 1
     - _Tamanho: 5
-    - _ZMolhada: 40.5
-    - _ZSeca: 33
+    - _ZMolhada: 41.5
+    - _ZSeca: 29
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _CorMolhada: {r: 0.5, g: 0.41999996, b: 0.33999997, a: 1}
+    - _CorMolhada: {r: 0.55, g: 0.5, b: 0.45, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
