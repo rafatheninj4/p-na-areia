@@ -104,6 +104,21 @@ namespace PeNaAreia.EditorTools
                 Salvar(cam, i == 0 ? "09_rosto_azul_1.png" : "10_rosto_azul_2.png");
             }
 
+            // 13 e 14. Vermelho 1 de corpo inteiro e de perto (confere a cor da dupla no uniforme)
+            Transform v1 = atletas.Length > 2 ? atletas[2].transform : null;
+            if (v1)
+            {
+                Vector3 lado = (v1.forward + v1.right * 0.45f).normalized;
+                cam.transform.position = v1.position + lado * 3.4f + Vector3.up * 1.25f;
+                cam.transform.LookAt(v1.position + Vector3.up * 0.95f);
+                cam.fieldOfView = 36f;
+                Salvar(cam, "13_vermelho_1.png");
+                cam.transform.position = v1.position + lado * 1.7f + Vector3.up * 1.6f;
+                cam.transform.LookAt(v1.position + Vector3.up * 1.45f);
+                cam.fieldOfView = 34f;
+                Salvar(cam, "14_vermelho_1_perto.png");
+            }
+
             // 11. Plateia e guarda-sóis; 12. avenida, atrás da câmera de TV
             cam.transform.position = new Vector3(-2f, 1.9f, 5.5f);
             cam.transform.LookAt(new Vector3(-7f, 1.2f, 14f));
