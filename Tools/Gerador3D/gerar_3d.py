@@ -2,7 +2,8 @@
 
 Uso: python gerar_3d.py <arte.png> <saida.glb> [semente]
 Precisa de: pip install gradio_client
-A cota gratuita é por dia (2 min sem conta, 5 min com conta grátis do Hugging Face), então cada chamada conta.
+A demonstração pede 6 min de placa de vídeo por geração. Sem conta (2 min por dia) o pedido é recusado, e a conta
+grátis (5 min) também não deve bastar: na prática precisa de uma conta Hugging Face PRO (testado em 2026-12-21).
 """
 import shutil
 import sys
