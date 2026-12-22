@@ -8,8 +8,12 @@ Registre aqui a origem e a licença de todo asset importado no projeto.
 | Peles, olhos, sobrancelhas, cílios, cabelos | `Assets/Art/Characters/Base/`, `Assets/Art/Characters/Hair/` | Pacote [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | CC0 |
 | Clipes de animação humanoide (parado, andar, trote, sprint, pulo, dança) | `Assets/Art/Animacoes/UAL1_Standard.fbx` | [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (Standard), de Quaternius, baixado do itch.io oficial em 2026-12-10 | CC0 |
 | Clipes de animação humanoide da biblioteca 2 (comemorações, reações, idles) | `Assets/Art/Animacoes/UAL2_Standard.fbx` | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2) (Standard), de Quaternius, baixado do itch.io oficial em 2026-12-11 | CC0 |
-| Texturas da areia e da rede, céu, mar | `Assets/Art/Ambiente/` | Geradas por código (`MateriaisURP.cs`, shaders `PeNaAreia/Ceu` e `PeNaAreia/Mar`) | Próprias do projeto |
-| Top e calcinha do biquíni, sunga (adaptada da calcinha) | `Assets/Art/Characters/Base/` | Pacote [underwear01](https://static.makehumancommunity.org/assets/assetpacks.html) (autor: Wolgade) | CC0 |
+| Modelos do cenário: bola, rede, postes, coqueiros, guarda-sóis, cadeiras, quiosque, posto, prédios, morros, barcos | `Assets/Art/Ambiente/Modelos/` | Gerados por código (`Tools/Blender/ambiente/modelos.py`) | Próprios do projeto |
+| Banhistas | `Assets/Art/Ambiente/Modelos/Banhista*.fbx` | Gerados por código (`Tools/Blender/ambiente/torcida.py`) a partir dos corpos base | Derivados de malha CC0 |
+| Texturas do cenário | `Assets/Art/Ambiente/Texturas/` | Geradas por código (`Tools/Blender/ambiente/texturas.py`) | Próprias do projeto |
+| Areia, céu, mar e pegadas | `Assets/Art/Ambiente/Shaders/` | Shaders próprios (`PeNaAreia/Areia`, `Ceu`, `Mar`, `Carimbo`) | Próprios do projeto |
+| Uniformes (top, biquíni, short), trama do tecido, relevo e brilho da pele | `Assets/Art/Characters/Base/` | Gerados por código (`Tools/Blender/acabar_atletas.py`, `realce_corpo.py`) | Próprios do projeto |
+| Roupa íntima usada só como molde na malha original | `ArtSource/Characters/Base/` | Pacote [underwear01](https://static.makehumancommunity.org/assets/assetpacks.html) (autor: Wolgade) | CC0 |
 
 O software MPFB é GPL e o MakeHuman é AGPL, mas a licença do software não se aplica aos modelos exportados
 ([licença do MakeHuman](https://static.makehumancommunity.org/about/license.html)).
