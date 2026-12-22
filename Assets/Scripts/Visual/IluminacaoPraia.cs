@@ -21,6 +21,9 @@ namespace PeNaAreia.Visual
         [Tooltip("Material do céu (shader PeNaAreia/Ceu)")] public Material ceu;
         [Tooltip("Material do mar (shader PeNaAreia/Mar): recebe as cores do céu para o reflexo combinar")] public Material mar;
 
+        [Tooltip("Materiais que acendem à noite (janelas dos prédios, lâmpadas)")] public Material[] acendemANoite;
+        [Tooltip("Cor de cada um deles aceso, na mesma ordem")] public Color[] corAcesa;
+
         public struct Preset
         {
             public float elevacao, azimute, intensidade, ambiente, neblina, nuvens, exposicaoCeu;
@@ -82,6 +85,9 @@ namespace PeNaAreia.Visual
             }
             if (refletores != null)
                 foreach (Light l in refletores) if (l) l.enabled = horario == Horario.Noite;
+            if (acendemANoite != null && corAcesa != null)
+                for (int i = 0; i < acendemANoite.Length && i < corAcesa.Length; i++)
+                    if (acendemANoite[i]) acendemANoite[i].SetColor("_EmissionColor", horario == Horario.Noite ? corAcesa[i] : Color.black);
 
             // Luz ambiente em três faixas (céu, horizonte, chão) e a sonda de ambiente montada à mão,
             // para funcionar mesmo sem "bake" de iluminação.

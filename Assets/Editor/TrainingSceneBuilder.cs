@@ -88,6 +88,7 @@ namespace PeNaAreia.EditorTools
             efeitosTreino.bola = ball;
             efeitosTreino.atletas = new[] { athlete };
             efeitosTreino.material = MaterialPoeira();
+            CriarMarcas(efeitosTreino);
             training.athlete = athlete;
             training.ball = ball;
 
@@ -147,6 +148,7 @@ namespace PeNaAreia.EditorTools
             efeitos.bola = ball;
             efeitos.atletas = athletes;
             efeitos.material = MaterialPoeira();
+            CriarMarcas(efeitos);
             cam.cinema = GameObject.Find("PosCinema")?.GetComponent<Volume>();
 
             Save(scene, MatchScenePath);
@@ -161,16 +163,7 @@ namespace PeNaAreia.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            Material sand = CenarioPraiaBuilder.MaterialAreia("Areia", 40f, 30f);
-            Material line = GetMaterial("Linha", new Color(0.08f, 0.28f, 0.85f), 0.45f);
-            Material net = GetMaterial("Rede", new Color(0.06f, 0.06f, 0.07f), 0.2f);
-            MateriaisURP.Recorte(net);
-            net.SetTexture("_BaseMap", MateriaisURP.TexturaRede());
-            Material post = GetMaterial("Poste", new Color(0.82f, 0.84f, 0.86f), 0.7f, 0.9f);
-            Material ballMat = GetMaterial("Bola", new Color(1f, 0.86f, 0.05f), 0.55f);
             Material marker = GetMaterial("Marca", new Color(0.1f, 0.1f, 0.1f), 0.1f);
-            Material faixa = GetMaterial("FaixaRede", new Color(0.92f, 0.92f, 0.9f), 0.35f);
-            Material protecao = GetMaterial("ProtecaoPoste", new Color(0.05f, 0.22f, 0.62f), 0.3f);
 
             // Luz de fim de tarde
             var lightGo = new GameObject("Sol");
@@ -209,26 +202,25 @@ namespace PeNaAreia.EditorTools
             sonda.boxProjection = false;
             sonda.importance = 1;
 
-            // Areia (o CharacterController pisa neste collider)
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            ground.name = "Areia";
+            // Chão da quadra: só o collider em que o CharacterController pisa. Quem aparece é a malha AreiaDaPraia.
+            var ground = new GameObject("Areia");
             ground.transform.position = new Vector3(0f, -0.5f, 0f);
-            ground.transform.localScale = new Vector3(40f, 1f, 30f);
-            ground.GetComponent<Renderer>().sharedMaterial = sand;
+            ground.AddComponent<BoxCollider>().size = new Vector3(40f, 1f, 30f);
 
-            BuildCourtLines(line);
-            BuildNet(net, post, faixa, protecao);
-
-            // Bola: física própria, sem collider da Unity
-            var ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ballGo.name = "Bola";
-            Object.DestroyImmediate(ballGo.GetComponent<Collider>());
-            float diameter = BallParams.Default.radius * 2f;
-            ballGo.transform.localScale = Vector3.one * diameter;
+            // Bola: física própria, sem collider da Unity. A malha fica dentro de "Amassado", que BolaVisual achata nas batidas.
+            var ballGo = new GameObject("Bola");
             ballGo.transform.position = new Vector3(4f, 1.5f, 0f);
-            ballGo.GetComponent<Renderer>().sharedMaterial = ballMat;
             ball = ballGo.AddComponent<BallBody>();
-            ball.visual = ballGo.transform;
+            var amassado = new GameObject("Amassado").transform;
+            amassado.SetParent(ballGo.transform, false);
+            GameObject malhaBola = MateriaisCenario.Modelo("Bola", amassado, Vector3.zero, estatico: false);
+            ball.visual = malhaBola.transform;
+            var bolaVisual = ballGo.AddComponent<PeNaAreia.Visual.BolaVisual>();
+            bolaVisual.bola = ball;
+            bolaVisual.amassado = amassado;
+
+            BuildCourtLines();
+            BuildNet(ball);
 
             var markerGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             markerGo.name = "MarcaDeQueda";
@@ -287,6 +279,7 @@ namespace PeNaAreia.EditorTools
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 36f;
+            cam.farClipPlane = 1500f; // morros no horizonte
             ConfigurarCameraURP(cam);
             camGo.AddComponent<AudioListener>();
             var broadcast = camGo.AddComponent<BroadcastCamera>();
@@ -338,65 +331,103 @@ namespace PeNaAreia.EditorTools
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        static void BuildCourtLines(Material material)
+        /// <summary>
+        /// Fitas azuis da quadra: tecido de 6 cm largado na areia, com ondulação leve, trechos meio enterrados e
+        /// as ilhoses com corda nos cantos.
+        /// </summary>
+        static void BuildCourtLines()
         {
             var parent = new GameObject("Linhas").transform;
-            const float w = 0.06f, h = 0.01f;
-            float L = Court.Length, W = Court.Width;
-
-            Line("FundoEsquerdo", new Vector3(-Court.HalfLength, 0f, 0f), new Vector3(w, h, W + w));
-            Line("FundoDireito", new Vector3(Court.HalfLength, 0f, 0f), new Vector3(w, h, W + w));
-            Line("LateralFrente", new Vector3(0f, 0f, -Court.HalfWidth), new Vector3(L + w, h, w));
-            Line("LateralFundo", new Vector3(0f, 0f, Court.HalfWidth), new Vector3(L + w, h, w));
-
-            void Line(string name, Vector3 position, Vector3 scale)
+            Material fita = MateriaisCenario.Tingido("LonaListra", "Linha", new Color(0.05f, 0.22f, 0.78f));
+            const float w = 0.06f;
+            float hx = Court.HalfLength, hz = Court.HalfWidth;
+            Vector3[] cantos = { new Vector3(-hx, 0f, -hz), new Vector3(-hx, 0f, hz), new Vector3(hx, 0f, hz), new Vector3(hx, 0f, -hz) };
+            string[] nomes = { "FundoEsquerdo", "LateralFundo", "FundoDireito", "LateralFrente" };
+            for (int k = 0; k < 4; k++)
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.name = name;
-                Object.DestroyImmediate(go.GetComponent<Collider>());
+                Vector3 a = cantos[k], b = cantos[(k + 1) % 4], d = (b - a).normalized, l = Vector3.Cross(Vector3.up, d) * (w / 2f);
+                a -= d * (w / 2f); b += d * (w / 2f);
+                int n = Mathf.CeilToInt(Vector3.Distance(a, b) / 0.12f);
+                var v = new Vector3[(n + 1) * 4]; var uv = new Vector2[v.Length]; var tri = new System.Collections.Generic.List<int>();
+                for (int i = 0; i <= n; i++)
+                {
+                    float t = (float)i / n, s = t * Vector3.Distance(a, b);
+                    float solta = Mathf.Clamp01(Mathf.Min(s, Vector3.Distance(a, b) - s) / 0.6f); // presa nos cantos
+                    float torta = (Mathf.PerlinNoise(s * 0.55f, k * 7.3f) - 0.5f) * 0.03f * solta;
+                    float onda = 0.007f + (Mathf.PerlinNoise(s * 1.7f, k * 3.1f + 5f) - 0.35f) * 0.014f * solta;
+                    float inclina = (Mathf.PerlinNoise(s * 1.1f, k * 5.7f + 11f) - 0.5f) * 0.008f * solta;
+                    Vector3 c = Vector3.Lerp(a, b, t) + l.normalized * torta;
+                    for (int q = 0; q < 4; q++)
+                    {
+                        float x = -1f + q * 2f / 3f;
+                        float borda = q == 0 || q == 3 ? -0.005f : 0f; // as beiradas entram na areia
+                        v[i * 4 + q] = c + l * x + Vector3.up * (onda + x * inclina + borda);
+                        uv[i * 4 + q] = new Vector2(s / 0.25f, q / 3f * 0.24f);
+                        if (i == n || q == 3) continue;
+                        int o = i * 4 + q;
+                        tri.AddRange(new[] { o, o + 4, o + 5, o, o + 5, o + 1 });
+                    }
+                }
+                var mesh = new Mesh { name = nomes[k], vertices = v, uv = uv };
+                mesh.SetTriangles(tri, 0);
+                mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
+                var go = new GameObject(nomes[k]);
                 go.transform.SetParent(parent, false);
-                go.transform.position = position + Vector3.up * (h / 2f);
-                go.transform.localScale = scale;
-                go.GetComponent<Renderer>().sharedMaterial = material;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = fita;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                go.isStatic = true;
+
+                // Corda de cada canto até a estaca enterrada, na diagonal para fora.
+                Vector3 fora = new Vector3(Mathf.Sign(cantos[k].x), 0f, Mathf.Sign(cantos[k].z)).normalized;
+                Corda(parent, cantos[k] + Vector3.up * 0.006f, cantos[k] + fora * 0.75f - Vector3.up * 0.03f, 0.004f);
             }
         }
 
-        /// <summary>Rede de verdade: malha vazada de 10 cm, faixa branca em cima e embaixo, postes com proteção azul.</summary>
-        static void BuildNet(Material netMaterial, Material postMaterial, Material tapeMaterial, Material padMaterial)
+        /// <summary>Corda reta entre dois pontos (cilindro fino).</summary>
+        static void Corda(Transform pai, Vector3 a, Vector3 b, float raio)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "Corda";
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(pai, false);
+            go.transform.position = (a + b) / 2f;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, b - a);
+            go.transform.localScale = new Vector3(raio * 2f, Vector3.Distance(a, b) / 2f, raio * 2f);
+            go.GetComponent<Renderer>().sharedMaterial = MateriaisCenario.Pegar("Corda");
+            go.isStatic = true;
+        }
+
+        /// <summary>Rede de verdade: pano que balança (RedeFisica), postes acolchoados afastados, cordas, estais e antenas.</summary>
+        static void BuildNet(BallBody bola)
         {
             var parent = new GameObject("Rede").transform;
             float span = Court.Width + 2f * Court.NetOverhang;
-            const float altura = 1f, celula = 0.1f;
+            const float altura = 1f, folga = 0.45f;
 
-            var mesh = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            mesh.name = "Malha";
-            Object.DestroyImmediate(mesh.GetComponent<Collider>());
-            mesh.transform.SetParent(parent, false);
-            mesh.transform.position = new Vector3(0f, Court.NetHeight - altura / 2f, 0f);
-            mesh.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            mesh.transform.localScale = new Vector3(span, altura, 1f);
-            var malha = mesh.GetComponent<Renderer>();
-            malha.sharedMaterial = netMaterial;
-            malha.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
-            netMaterial.SetTextureScale("_BaseMap", new Vector2(span / celula, altura / celula));
+            var rede = new GameObject("Pano").AddComponent<PeNaAreia.Visual.RedeFisica>();
+            rede.enabled = false; // só monta depois de configurada
+            rede.transform.SetParent(parent, false);
+            rede.bola = bola;
+            rede.topo = Court.NetHeight;
+            rede.tamanho = new Vector2(span, altura);
+            rede.malha = Pano("Malha", "MalhaRede");
+            rede.faixas = Pano("Faixas", "FitaRede");
+            rede.Construir();
+            rede.enabled = true;
 
-            Peca(PrimitiveType.Cube, "FaixaSuperior", new Vector3(0f, Court.NetHeight - 0.035f, 0f), new Vector3(0.012f, 0.07f, span), tapeMaterial);
-            Peca(PrimitiveType.Cube, "FaixaInferior", new Vector3(0f, Court.NetHeight - altura + 0.025f, 0f), new Vector3(0.01f, 0.05f, span), tapeMaterial);
-            Peca(PrimitiveType.Cube, "Cabo", new Vector3(0f, Court.NetHeight - 0.01f, 0f), new Vector3(0.008f, 0.008f, span + 0.25f), postMaterial);
-
-            foreach (float z in new[] { -span / 2f - 0.12f, span / 2f + 0.12f })
+            foreach (float lado in new[] { -1f, 1f })
             {
-                float alturaPoste = Court.NetHeight + 0.25f;
-                Peca(PrimitiveType.Cylinder, "Poste", new Vector3(0f, alturaPoste / 2f, z), new Vector3(0.09f, alturaPoste / 2f, 0.09f), postMaterial);
-                Peca(PrimitiveType.Cylinder, "Protecao", new Vector3(0f, 0.9f, z), new Vector3(0.22f, 0.9f, 0.22f), padMaterial);
-                Peca(PrimitiveType.Sphere, "Topo", new Vector3(0f, alturaPoste, z), Vector3.one * 0.11f, postMaterial);
+                float zPoste = lado * (span / 2f + folga), zPano = lado * span / 2f;
+                MateriaisCenario.Modelo("PosteRede", parent, new Vector3(0f, 0f, zPoste), lado > 0f ? 0f : 180f);
+                foreach (float y in new[] { Court.NetHeight - 0.035f, Court.NetHeight - altura / 2f, Court.NetHeight - altura + 0.035f })
+                    Corda(parent, new Vector3(0f, y, zPano), new Vector3(0f, y, zPoste - lado * 0.04f), 0.005f);
+                // Estais: do alto do poste para a areia, abrindo em V.
+                foreach (float x in new[] { -1.1f, 1.1f })
+                    Corda(parent, new Vector3(0f, 2.36f, zPoste), new Vector3(x, -0.02f, zPoste + lado * 1.7f), 0.005f);
+                MateriaisCenario.Modelo("Antena", parent, new Vector3(0f, Court.NetHeight - altura, lado * Court.HalfWidth));
             }
-
-            // Antenas brancas e vermelhas nas laterais da quadra
-            foreach (float z in new[] { -Court.HalfWidth, Court.HalfWidth })
-                for (int k = 0; k < 12; k++)
-                    Peca(PrimitiveType.Cylinder, "Antena", new Vector3(0f, Court.NetHeight - 1f + 0.075f + k * 0.15f, z),
-                        new Vector3(0.012f, 0.075f, 0.012f), k % 2 == 0 ? tapeMaterial : GetMaterial("AntenaVermelha", new Color(0.85f, 0.1f, 0.1f), 0.4f));
 
             // Parede invisível: o atleta não atravessa para o lado do adversário
             var wall = new GameObject("BarreiraDaRede");
@@ -405,16 +436,27 @@ namespace PeNaAreia.EditorTools
             box.center = new Vector3(0f, 2f, 0f);
             box.size = new Vector3(0.2f, 4f, 30f);
 
-            void Peca(PrimitiveType tipo, string nome, Vector3 pos, Vector3 escala, Material mat)
+            MeshFilter Pano(string nome, string material)
             {
-                var go = GameObject.CreatePrimitive(tipo);
-                go.name = nome;
-                Object.DestroyImmediate(go.GetComponent<Collider>());
-                go.transform.SetParent(parent, false);
-                go.transform.position = pos;
-                go.transform.localScale = escala;
-                go.GetComponent<Renderer>().sharedMaterial = mat;
+                var go = new GameObject(nome);
+                go.transform.SetParent(rede.transform, false);
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = MateriaisCenario.Pegar(material);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                return go.AddComponent<MeshFilter>();
             }
+        }
+
+        /// <summary>Pegadas dos atletas e covas da bola na areia.</summary>
+        static void CriarMarcas(PeNaAreia.Visual.EfeitosAreia efeitos)
+        {
+            var marcas = efeitos.gameObject.AddComponent<PeNaAreia.Visual.MarcasAreia>();
+            marcas.bola = efeitos.bola;
+            marcas.atletas = efeitos.atletas;
+            marcas.efeitos = efeitos;
+            marcas.carimbo = Shader.Find("Hidden/PeNaAreia/Carimbo");
+            marcas.marcaPe = MateriaisCenario.Textura("MarcaPe.png");
+            marcas.marcaBola = MateriaisCenario.Textura("MarcaBola.png");
         }
 
         /// <summary>Material das partículas de areia: textura redonda suave gerada por código, URP Particles/Unlit.</summary>

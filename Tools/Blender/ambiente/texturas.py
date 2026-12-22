@@ -391,7 +391,18 @@ def bola():
     salvar("BolaCor.jpg", im(cor)); salvar("BolaNormal.png", im(N))
 
 
-TUDO = dict(areia=areia, tronco=tronco, folha=folha, lona=lambda: tecido("Lona", 11), madeira=madeira, palha=palha, calcadao=calcadao,
+def marcas():
+    """Carimbos de altura para MarcasAreia.cs: R = altura (0,5 = plano, +-2,5 cm), A = máscara. Pé (0,44 m) e cova da bola (0,60 m)."""
+    N = 256; rng = np.random.default_rng(1)
+    y, x = np.mgrid[0:N, 0:N] / (N - 1) * 2 - 1; r = np.hypot(x, y); mascara = suave(1.0, .72, r)
+    pe = pe_descalco(.44 / N, .020, 0.0, False, rng); k = N; pe = nd.zoom(pe, k / pe.shape[0], order=1)[::-1]      # dedos para cima (v = 1)
+    a = np.arctan2(y, x); borda = .55 + .05 * np.sin(a * 5 + 1) + .03 * np.sin(a * 11)
+    cova = -.024 * np.exp(-(r / .34) ** 3) + .013 * np.exp(-((r - borda) / .13) ** 2) * (1 + .5 * np.sin(a * 7)) + (ruido(N, 1.2, 6, 60, 2) - .5) * .006 * suave(.9, .5, r)
+    for nome, h in (("MarcaPe.png", pe), ("MarcaBola.png", cova)):
+        c = np.clip(.5 + h / .05, 0, 1); salvar(nome, np.dstack([c, c, c, mascara]))
+
+
+TUDO = dict(marcas=marcas, areia=areia, tronco=tronco, folha=folha, lona=lambda: tecido("Lona", 11), madeira=madeira, palha=palha, calcadao=calcadao,
             asfalto=asfalto, reboco=reboco, fachadas=fachadas, rede=rede, fita=fita, bola=bola)
 
 if __name__ == "__main__":

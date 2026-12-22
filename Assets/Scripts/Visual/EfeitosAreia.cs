@@ -64,10 +64,40 @@ namespace PeNaAreia.Visual
                 if (a && a.playerId == jogador) { Soltar(a.transform.position, 10, 1.2f, 0.3f); return; }
         }
 
+        /// <summary>Passada de quem está correndo: um jato curto de grãos para trás do pé.</summary>
+        public void Pisada(Vector3 posicao, AthleteController quem)
+        {
+            if (!quem || !quem.TryGetComponent(out CharacterController cc)) return;
+            Vector3 v = cc.velocity;
+            v.y = 0f;
+            if (v.magnitude < 2.2f) return;
+            Graos(posicao, Mathf.RoundToInt(v.magnitude * 2.5f), v.magnitude * 0.28f, -v.normalized * 0.7f);
+        }
+
+        /// <summary>Grãos soltos: pequenos, rápidos e que caem de volta. São eles que dão peso à areia.</summary>
+        void Graos(Vector3 posicao, int quantidade, float velocidade, Vector3 rumo)
+        {
+            if (!sistema) return;
+            var p = new ParticleSystem.EmitParams { applyShapeToPosition = true };
+            for (int i = 0; i < quantidade; i++)
+            {
+                Vector2 c = Random.insideUnitCircle;
+                p.position = new Vector3(posicao.x + c.x * 0.08f, 0.02f, posicao.z + c.y * 0.08f);
+                p.velocity = (new Vector3(c.x, Random.Range(0.7f, 1.7f), c.y) + rumo) * (velocidade * Random.Range(0.6f, 1.2f));
+                p.startSize = Random.Range(0.012f, 0.035f);
+                p.startLifetime = Random.Range(0.35f, 0.7f);
+                Color k = cor * Random.Range(0.75f, 1f);
+                k.a = 1f;
+                p.startColor = k;
+                sistema.Emit(p, 1);
+            }
+        }
+
         /// <summary>Solta uma nuvem de areia no chão.</summary>
         public void Soltar(Vector3 posicao, int quantidade, float velocidade, float tamanho)
         {
             if (!sistema) return;
+            Graos(posicao, quantidade * 2, velocidade * 1.1f, Vector3.zero);
             var p = new ParticleSystem.EmitParams { applyShapeToPosition = true };
             for (int i = 0; i < quantidade; i++)
             {
@@ -92,7 +122,7 @@ namespace PeNaAreia.Visual
             var main = ps.main;
             main.playOnAwake = false;
             main.loop = false;
-            main.maxParticles = 600;
+            main.maxParticles = 1200;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0.9f;
             var emissao = ps.emission;
