@@ -24,3 +24,7 @@ Mesmas etapas, com três melhorias que valem para os próximos:
 
 `gerar_3d.py` é a alternativa pelo TRELLIS.2 online, que exige Hugging Face PRO.
 Não usar o RMBG-1.4 que vem no exemplo do TripoSG: a licença dele não permite uso comercial.
+
+## Plateia e banhistas
+
+`Tools/Blender/ambiente/torcida.py` transforma os dois atletas prontos em gente de praia leve (~5 mil triângulos, sem esqueleto): 9 poses, com o cabelo do atleta ou boné, e 5 combinações de pele, roupa e cabelo por corpo (lista `LOOKS`). Rode de novo sempre que os FBX dos atletas mudarem.

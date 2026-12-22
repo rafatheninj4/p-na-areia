@@ -31,7 +31,7 @@ namespace PeNaAreia.EditorTools
         public static IluminacaoPraia Montar(Light sol)
         {
             Directory.CreateDirectory(Pasta);
-            rng = new System.Random(7);
+            rng = new System.Random(7); visualAnterior = 0;
             MateriaisCenario.Atualizar();
             var raiz = new GameObject("CenarioPraia").transform;
 
@@ -262,26 +262,19 @@ namespace PeNaAreia.EditorTools
         }
 
         static readonly Color[] CoresPrancha = { new Color(0.98f, 0.8f, 0.16f), new Color(0.93f, 0.93f, 0.9f), new Color(0.12f, 0.5f, 0.62f), new Color(0.9f, 0.34f, 0.2f) };
-        static readonly Color[] CoresRoupa =
-        {
-            new Color(0.85f, 0.22f, 0.16f), new Color(0.08f, 0.3f, 0.6f), new Color(0.95f, 0.72f, 0.15f), new Color(0.06f, 0.42f, 0.36f), new Color(0.12f, 0.12f, 0.14f), new Color(0.9f, 0.45f, 0.55f),
-        };
-        static readonly Color[] CoresCabelo = { new Color(0.03f, 0.025f, 0.02f), new Color(0.12f, 0.07f, 0.04f), new Color(0.3f, 0.18f, 0.08f) };
+        static readonly Color[] CoresCanga = { new Color(0.85f, 0.22f, 0.16f), new Color(0.08f, 0.3f, 0.6f), new Color(0.95f, 0.72f, 0.15f), new Color(0.06f, 0.42f, 0.36f), new Color(0.9f, 0.45f, 0.55f) };
+        /// <summary>Quantas combinações de pele, roupa e cabelo cada corpo tem (LOOKS em Tools/Blender/ambiente/torcida.py).</summary>
+        const int VisuaisBanhista = 5;
+        static readonly string[] CorposBanhista = { "BanhistaF1", "BanhistaF2", "BanhistaM1", "BanhistaM2" };
+        static int visualAnterior;
 
-        /// <summary>Uma pessoa parada (Tools/Blender/ambiente/torcida.py) com pele, roupa e cabelo sorteados. giro 0 = de frente para o mar.</summary>
+        /// <summary>Uma pessoa parada (Tools/Blender/ambiente/torcida.py) com visual sorteado, nunca igual ao da pessoa anterior. giro 0 = de frente para o mar.</summary>
         static void Banhista(string pose, Transform pai, float x, float z, float giro)
         {
-            string pele = pose.EndsWith("F") ? "BanhistaPeleF" : "BanhistaPeleM";
-            int tom = rng.Next(TonsDePele.Quantidade - 1), roupa = rng.Next(CoresRoupa.Length), cabelo = rng.Next(CoresCabelo.Length);
-            uint m = TonsDePele.Multiplicadores[tom];
-            var cor = new Color((m >> 16 & 255) / 255f, (m >> 8 & 255) / 255f, (m & 255) / 255f);
-            Pousar("Banhista" + pose, pai, x, z, giro, R(0.95f, 1.04f), troca: new Dictionary<string, Material>
-            {
-                [pele] = MateriaisCenario.Tingido(pele, tom.ToString(), cor),
-                ["BanhistaRoupa"] = MateriaisCenario.Tingido("BanhistaRoupa", roupa.ToString(), CoresRoupa[roupa]),
-                ["BanhistaCabelo"] = MateriaisCenario.Tingido("BanhistaCabelo", cabelo.ToString(), CoresCabelo[cabelo]),
-                ["Canga"] = MateriaisCenario.Tingido("Canga", roupa.ToString(), CoresRoupa[(roupa + 2) % CoresRoupa.Length]),
-            });
+            int visual = visualAnterior = (visualAnterior + 1 + rng.Next(VisuaisBanhista - 1)) % VisuaisBanhista, canga = rng.Next(CoresCanga.Length);
+            var troca = new Dictionary<string, Material> { ["Canga"] = MateriaisCenario.Tingido("Canga", canga.ToString(), CoresCanga[canga]) };
+            foreach (string corpo in CorposBanhista) troca[corpo] = MateriaisCenario.Pegar(corpo + "_" + visual);
+            Pousar("Banhista" + pose, pai, x, z, giro, R(0.95f, 1.04f), troca: troca);
         }
 
         static void Horizonte(Transform raiz)

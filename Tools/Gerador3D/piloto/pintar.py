@@ -53,7 +53,7 @@ def corpo(P,N):
     # dobras do pano que a arte pintou (claro e escuro em volta do tom médio de cada cor)
     lt=np.where(l==3,LT[3],LT[2]); dob=np.clip(lu0/lt,.62,1.22); dob=1+(dob-1)*(ss(.25,.6,np.abs(N[:,2]))*((l==2)|(l==3)))*ss(.6,.8,q)*ss(.12,.49,np.abs(o-.5)); pano=pano*dob[:,None]; cost=(1-.30*np.exp(-((q-.60)/.035)**2))[:,None]; pano=pano*cost
     cad=(np.abs(P[:,0]-J['Hips'][0])<.055)&(P[:,1]<.14)&(P[:,1]>-.05)&(N[:,2]>-.1); br=ss(.42,.62,pinta(f,c,P,N)[0].min(1))*cad; pano=pano*(1-br[:,None])+BRANCO*br[:,None]
-    q=q*ss(CY-.02,CY-.045,P[:,1])   # no pescoço só há pele
+    gola=CY-.045+9*P[:,0]**2; q=q*ss(gola+.008,gola-.008,P[:,1])   # decote em curva: no pescoço só há pele, as alças passam por fora
     m=ss(.46,.54,q)[:,None]; out=pele*(1-m)+pano*m; R_=m[:,0]*(1-k[:,0])*(1-br); G_=m[:,0]*k[:,0]*(1-br)
     for L,(a,b_,t0,t1) in an.items():
         t,dd=seg(P,a,b_); u=(ss(t0-.006,t0+.006,t)*ss(t1+.006,t1-.006,t)*(dd<.085)*(P[:,0]*a[0]>0)); lin=1-.12*np.exp(-((np.minimum(t-t0,t1-t)-.03)/.008)**2)
