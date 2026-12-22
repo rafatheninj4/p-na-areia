@@ -48,6 +48,8 @@ namespace PeNaAreia.EditorTools
                 new CatalogoAtletas.Corpo { tipo = CorpoBase.Feminino, modelo = Modelo("Base/Atleta_F") },
             };
 
+            catalogo.shaderUniforme = Shader.Find("Hidden/PeNaAreia/PintarUniforme");
+
             foreach (var c in Cabelos)
             {
                 CatalogoAtletas.Cabelo item = catalogo.BuscarCabelo(c.id);
@@ -63,6 +65,8 @@ namespace PeNaAreia.EditorTools
                 item.modeloMasculino = Modelo($"Hair/Cabelo_M_{c.nome}");
                 item.modeloFeminino = Modelo($"Hair/Cabelo_F_{c.nome}");
                 item.atletaMasculino = c.id == IdDreads ? Modelo("Base/Piloto_M") : null;
+                item.mascaraMasculino = c.id == IdDreads
+                    ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Characters/Base/Piloto_M.fbm/Corpo_mascara.png") : null;
             }
 
             EditorUtility.SetDirty(catalogo);

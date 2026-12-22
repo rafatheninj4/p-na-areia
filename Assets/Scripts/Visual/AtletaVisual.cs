@@ -24,16 +24,18 @@ namespace PeNaAreia.Visual
 
         static readonly int CorId = Shader.PropertyToID("_Color");      // shader Standard (pipeline antigo)
         static readonly int CorBaseId = Shader.PropertyToID("_BaseColor"); // URP Lit
+        static readonly int MapaBaseId = Shader.PropertyToID("_BaseMap");
         AparenciaAtleta montada;
         Color corMontada;
         bool montado;
+        RenderTexture uniformePintado;
 
         void Awake() => Montar();
 
         void Update()
         {
             if (!montado || !aparencia.Equals(montada)) Montar();
-            else if (corMontada != corUniforme) AplicarCores();
+            else if (corMontada != corUniforme || (uniformePintado && !uniformePintado.IsCreated())) AplicarCores();
         }
 
         /// <summary>Remonta o atleta. Chame depois de trocar a aparência (menu de personalização, online).</summary>
@@ -114,6 +116,7 @@ namespace PeNaAreia.Visual
         {
             corMontada = corUniforme;
             if (!Modelo) return;
+            PintarUniformePronto();
             Color pele = Hex(TonsDePele.Multiplicadores[Mathf.Clamp(aparencia.tomPele, 0, TonsDePele.Quantidade - 1)]);
             foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
             {
@@ -136,6 +139,61 @@ namespace PeNaAreia.Visual
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             }
         }
+
+        void OnDestroy() => SoltarUniforme();
+
+        void SoltarUniforme()
+        {
+            if (!uniformePintado) return;
+            uniformePintado.Release();
+            Apagar(uniformePintado);
+            uniformePintado = null;
+        }
+
+        /// <summary>
+        /// Atletas prontos têm a roupa na mesma textura da pele. A máscara diz onde é pano: o tecido principal recebe a cor da
+        /// dupla e a onda recebe a cor de detalhe, mantendo dobras e costuras.
+        /// </summary>
+        void PintarUniformePronto()
+        {
+            SoltarUniforme();
+            CatalogoAtletas.Cabelo item = catalogo ? catalogo.BuscarCabelo(aparencia.cabelo) : null;
+            if (item == null || !item.AtletaPronto(aparencia.corpo) || !catalogo.shaderUniforme) return;
+            Texture2D mascara = item.Mascara(aparencia.corpo);
+            if (!mascara) return;
+            foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i] || !mats[i].name.StartsWith("Corpo") || !mats[i].HasProperty(MapaBaseId)) continue;
+                    Texture original = mats[i].GetTexture(MapaBaseId);
+                    if (!original) continue;
+                    if (!uniformePintado)
+                    {
+                        uniformePintado = new RenderTexture(original.width, original.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+                        {
+                            name = "UniformePintado", useMipMap = true, autoGenerateMips = true, anisoLevel = 4, filterMode = FilterMode.Trilinear,
+                        };
+                        var pintor = new Material(catalogo.shaderUniforme);
+                        pintor.SetTexture("_Mascara", mascara);
+                        pintor.SetColor("_CorPrincipal", corUniforme);
+                        pintor.SetColor("_CorDetalhe", CorDetalhe(corUniforme));
+                        RenderTexture ativa = RenderTexture.active;
+                        Graphics.Blit(original, uniformePintado, pintor);
+                        RenderTexture.active = ativa;
+                        Apagar(pintor);
+                    }
+                    var bloco = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(bloco, i);
+                    bloco.SetTexture(MapaBaseId, uniformePintado);
+                    r.SetPropertyBlock(bloco, i);
+                }
+            }
+        }
+
+        /// <summary>Detalhe que combina com a dupla: laranja sobre cores frias, dourado sobre cores quentes.</summary>
+        static Color CorDetalhe(Color time) => time.r > time.b ? new Color(1f, 0.78f, 0.25f) : new Color(1f, 0.5f, 0.16f);
 
         /// <summary>Cor média das texturas de cabelo (COR_MEDIA em Tools/Blender/gerar_cabelos.py).</summary>
         static readonly Color CorMediaCabelo = new Color(66f / 255f, 45f / 255f, 32f / 255f);

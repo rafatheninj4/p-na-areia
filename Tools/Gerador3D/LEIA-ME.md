@@ -7,7 +7,7 @@ Transforma a arte de um personagem em modelo com textura e esqueleto, sem custo,
 3. `dif.py`: [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (licença MIT) em bfloat16 na CPU, cerca de 8 min por peça. Corpo e cabeça são gerados separados, porque a cabeça precisa de mais detalhe. Salva o resultado latente (`*_latente.pt`, já guardado aqui).
 4. `geo.py`: malha densa a partir do latente. `cabeca_cor.py` e `unir.py`: arruma os olhos e une a cabeça ao corpo.
 5. `leve.py` e `ao.py`: malha leve (37 mil triângulos), UV e mapas de relevo e sombra (Blender).
-6. `pintar.py` (usa `cor.py`): pinta projetando as artes de frente, costas e rosto, e tira os reflexos pintados da pele.
+6. `pintar.py` (usa `cor.py`): pele e cabelo vêm das artes, sem os reflexos pintados. A roupa vira cor lisa por região, costurada pelas laterais, e sai também a `Corpo_mascara.png`, que o jogo usa para a cor do time.
 7. `monta.py`, `juntas.py`, `esqueleto.py`, `exporta.py`: materiais, esqueleto `mixamorig:*` e FBX. `pose.py` e `ver.py` são as prévias.
 
 Os scripts de `piloto/` usam a pasta de trabalho `/opt/tsg` (`src` = repositório do TripoSG, `w` = pesos, `run` = estes arquivos).

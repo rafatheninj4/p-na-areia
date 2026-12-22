@@ -1,43 +1,79 @@
-import sys; sys.path.insert(0,'/opt/tsg/run')
-from cor import *; from cabeca_cor import *; import trimesh,os
+"""Pinta as texturas do atleta: pele e cabelo vêm da arte; a roupa é uma cor lisa por região (principal, detalhe, branco),
+com as regiões da frente e das costas costuradas pelas laterais. Também grava Corpo_mascara.png (R principal, G detalhe) para a cor do time."""
+import sys,os; sys.path.insert(0,'/opt/tsg/run')
+from cor import *; from cabeca_cor import *; import trimesh,scipy.sparse as sp
+from scipy.sparse.linalg import cg
 R='/opt/tsg/run/'; K,DY,DZ,CY=.1936,.774,-.008,.645
-b=trimesh.load(R+'m1_s42.glb',force='mesh',process=False); V,F=np.array(b.vertices),b.faces
+AZUL=np.array([.075,.47,.50]); LARANJA=np.array([.95,.47,.16]); BRANCO=np.array([.90,.90,.89]); LUZ_PELE=.93
+b=trimesh.load(R+'m1_s42.glb',force='mesh',process=False); V,F=np.array(b.vertices),b.faces; bn=np.array(b.vertex_normals)
 f=limpa(Vista(R+'m1_rgba.png',V,F)); c=limpa(Vista(R+'c1_rgba.png',V,F,True))
 h=np.load(R+'cab.npz'); hf=Vista(R+'r1_rgba.png',h['V'],h['F']); liga(hf)
 cor_cabeca(hf,h['V'],h['N']); base=(cor_cabeca.t,cor_cabeca.c)
-print('peles',f.med,c.med,hf.med)
-import scipy.sparse as sp
-bn=np.array(b.vertex_normals); vc,vl=pinta(f,c,V,bn); e=b.edges_unique; n_=len(V)
-A=sp.coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(n_,n_)).tocsr(); A=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
-orig=(vl!=1)&(vl!=0); sx=np.sign(V[:,0]); a0=np.array([.226,.523,-.068]); a1=np.array([.309,.253,-.089])
-Q=np.c_[np.abs(V[:,0]),V[:,1:]]; t_=np.clip(((Q-a0)@(a1-a0))/((a1-a0)@(a1-a0)),0,1); da=np.linalg.norm(Q-(a0+t_[:,None]*(a1-a0)),axis=1)
-lado=(Q[:,0]<.235)&(V[:,1]>.1)&(V[:,1]<.415)&(bn[:,0]*sx>.15)&(da>.062)
-pano=(orig|lado).astype(float); fq=pano.copy()
-for _ in range(45): fq=.4*fq+.6*(A@fq)
-tp=cKDTree(V); so=orig; tc=cKDTree(V[so]); cc=vc[so]
+_,vl=pinta(f,c,V,bn)
+# malha agrupada em células de ~4 mm: grafo leve que respeita a superfície
+_,g=np.unique(np.floor(V/.004).astype(np.int64)@np.array([1,4096,4096**2]),return_inverse=True); g=g.ravel(); n=g.max()+1; ct=np.bincount(g)
+med_=lambda a:np.stack([np.bincount(g,a[:,k])/ct for k in range(a.shape[1])],1)
+P0=med_(V); N0=med_(bn); N0/=np.linalg.norm(N0,axis=1,keepdims=True)+1e-9; freq=np.stack([np.bincount(g,vl==k,minlength=n)/ct for k in range(5)],1)
+e=g[b.edges_unique]; e=e[e[:,0]!=e[:,1]]; A=sp.coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(n,n)).tocsr(); A.data[:]=1; D=sp.diags(np.asarray(A.sum(1)).ravel())
+def campo(valor,conf): return cg(D-A+sp.diags(conf+1e-6),conf*valor,x0=valor,rtol=1e-5,maxiter=4000)[0]
+J=__import__('json').load(open(R+'juntas.json')); X,Y,Z=P0.T; ax=np.abs(X); nz=np.abs(N0[:,2])
+def seg(P,a,b_):
+    a,b_=np.array(a),np.array(b_); t=np.clip((P-a)@(b_-a)/((b_-a)@(b_-a)),0,1); return t,np.linalg.norm(P-a-t[:,None]*(b_-a),axis=1)
+def braco(P):
+    d=np.full(len(P),9.)
+    for L in('Left','Right'):
+        j=J[L]
+        for a,b_ in(('Arm','ForeArm'),('ForeArm','Hand'),('Hand','HandEnd')): d=np.minimum(d,seg(P,j[a],j[b_])[1])
+    return d
+da=braco(P0); pl=freq[:,2:].sum(1)
+# barra do calção, medida nas partes de frente e de costas
+xs=np.linspace(.03,.25,12); s=(pl>.6)&(nz>.6)&(Y<-.05)&(da>.09); hb=np.array([np.quantile(Y[s&(np.abs(ax-x)<.02)],.02) if (s&(np.abs(ax-x)<.02)).sum()>20 else np.nan for x in xs]); ok=~np.isnan(hb); barra=np.interp(ax,xs[ok],hb[ok]); print('barra',hb.round(3))
+conf=.06*ss(.3,.6,nz)*(1-freq[:,0]); val=(pl>.5).astype(float)
+lado=(ax<.235)&(Y>-.02)&(Y<.40)&(N0[:,0]*np.sign(X)>.15)&(da>.075)
+cal=(ax<.29)&(Y<.02)&(Y>barra+.012)&(da>.085)
+val[lado|cal]=1; conf[lado|cal]=.1
+nao=((Y<barra-.012)&(Y<-.1))|((ax>.24)&(da<.085)); val[nao]=0; conf[nao]=.1
+S=campo(val,conf)
+r=freq[:,3]/(freq[:,2]+freq[:,3]+1e-6); ca=.8*ss(.28,.6,nz)*(freq[:,2]+freq[:,3]>.6); T=campo(r,ca)
+# munhequeira: anel perfeito em volta do antebraço
+an={}
+for L in('Left','Right'):
+    a,b_=np.array(J[L]['ForeArm']),np.array(J[L]['Hand']); b_=a+(b_-a)*1.35; t,d=seg(P0,a,b_); m=(freq[:,4]>.6)&(d<.08)&(nz>.4); an[L]=(a,b_,*np.quantile(t[m],[.06,.94])); print(L,an[L][2:],m.sum())
+tp=cKDTree(P0)
+LV=pinta(f,c,V[::9],bn[::9]); LT={k:np.median((LV[0]@[.3,.59,.11])[(LV[1]==k)&(np.abs(bn[::9,2])>.6)]) for k in(2,3)}; print(LT)
 def corpo(P,N):
-    C,l=pinta(f,c,P,N)
-    d,j=tp.query(P,k=4); wt=1/(d+1e-4); qq=(fq[j]*wt).sum(1)/wt.sum(1)
-    era=(l!=1)&(l!=0); l=l.copy(); a=(qq>.5)&~era; b_=(qq<=.5)&era
-    if a.any(): _,j=tc.query(P[a],k=6); C[a]=np.median(cc[j],1); l[a]=2
-    C[b_]=f.med; l[b_]=1
-    # costura escura fina na borda do pano
-    C*=(1-.35*np.exp(-((qq-.56)/.05)**2))[:,None]
-    pass; w=1/(1+np.exp(-N[:,2]*14)); med=f.med*w[:,None]+c.med*(1-w[:,None]); s=l==1
-    C[s]=C[s]*(hf.med/med[s]); q=C[s]; mx=q.max(1); sat=(mx-q.min(1))/(mx+1e-6); g=(1-ss(.42,.6,sat))[:,None]; lu=(q@[.3,.59,.11])/(hf.med@[.3,.59,.11]); C[s]=q*(1-g)+hf.med*np.clip(lu,.75,1.05)[:,None]*g; return C,l
+    C,l=pinta(f,c,P,N); d,j=tp.query(P,k=12); w=np.exp(-(d/.0045)**2)+1e-9; w/=w.sum(1,keepdims=True); q=(S[j]*w).sum(1); o=(T[j]*w).sum(1)
+    lu0=C@[.3,.59,.11]
+    # pele
+    w=1/(1+np.exp(-N[:,2]*14)); med=f.med*w[:,None]+c.med*(1-w[:,None]); W=[.3,.59,.11]
+    C=C*(hf.med/med); mx=C.max(1); sat=(mx-C.min(1))/(mx+1e-6); lu=(C@W)/(hf.med@W); suj=np.maximum(1-ss(.42,.6,sat),np.maximum(ss(.06,.2,q),(l!=1)))[:,None]
+    pele=C*(1-suj)+hf.med*np.clip(lu,.85,1.05)[:,None]*suj
+    # roupa: cores lisas, costura na borda
+    k=ss(.44,.56,o)[:,None]; pano=AZUL*(1-k)+LARANJA*k
+    # dobras do pano que a arte pintou (claro e escuro em volta do tom médio de cada cor)
+    lt=np.where(l==3,LT[3],LT[2]); dob=np.clip(lu0/lt,.62,1.22); dob=1+(dob-1)*(ss(.25,.6,np.abs(N[:,2]))*((l==2)|(l==3)))*ss(.6,.8,q)*ss(.12,.49,np.abs(o-.5)); pano=pano*dob[:,None]; cost=(1-.30*np.exp(-((q-.60)/.035)**2))[:,None]; pano=pano*cost
+    cad=(np.abs(P[:,0]-J['Hips'][0])<.055)&(P[:,1]<.14)&(P[:,1]>-.05)&(N[:,2]>-.1); br=ss(.42,.62,pinta(f,c,P,N)[0].min(1))*cad; pano=pano*(1-br[:,None])+BRANCO*br[:,None]
+    m=ss(.46,.54,q)[:,None]; out=pele*(1-m)+pano*m; R_=m[:,0]*(1-k[:,0])*(1-br); G_=m[:,0]*k[:,0]*(1-br)
+    for L,(a,b_,t0,t1) in an.items():
+        t,dd=seg(P,a,b_); u=(ss(t0-.006,t0+.006,t)*ss(t1+.006,t1-.006,t)*(dd<.085)*(P[:,0]*a[0]>0)); lin=1-.12*np.exp(-((np.minimum(t-t0,t1-t)-.03)/.008)**2)
+        out=out*(1-u[:,None])+BRANCO*lin[:,None]*u[:,None]; R_*=1-u; G_*=1-u
+    return out,(m[:,0]<.5),np.c_[R_,G_]
 def cabeca(P,N):
-    return cor_cabeca(hf,(P-[0,DY,DZ])/K,N,base)
+    Pl=(P-[0,DY,DZ])/K; C,mec=cor_cabeca(hf,Pl,N,base); p=hf.px(Pl); o=np.zeros(len(P))
+    for cx,cy in((509,477),(734,476)): o=np.maximum(o,ss(1.1,.75,np.sqrt(((p[:,0]-cx)/62)**2+((p[:,1]-cy)/22)**2)))
+    o*=(N[:,2]>.1); C=C*(1+.32*o[:,None]); rosto=ss(.1,.5,N[:,2])*(~mec)*(Pl[:,1]<.42)
+    return C,mec,o,rosto
 for nome in('Corpo','Cabeca'):
-    p=np.load(R+f'bk_pos_{nome}.npy'); n=np.load(R+f'bk_nor_{nome}.npy'); m=p[...,3]>.5; m&=np.abs(p[...,:3]).sum(-1)>1e-6
-    P=p[m][:,:3].astype(np.float64); N=n[m][:,:3]*2-1; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
-    if nome=='Cabeca':
-        C,mec=cabeca(P,N); lab=np.where(mec,5,1)
-    else:
-        C,lab=corpo(P,N); 
-    # emenda do pescoço: os dois lados chegam ao mesmo tom
-    k=ss(.06,.0,np.abs(P[:,1]-CY))[:,None]*(lab==1)[:,None]*(np.abs(P[:,0])<.13)[:,None]; C=C*(1-k)+hf.med*k
-    img=np.zeros((2048,2048,3)); img[m]=C.clip(0,1); L=np.zeros((2048,2048),np.uint8); L[m]=lab
-    i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True); img=img[i[0],i[1]]; L=L[i[0],i[1]]
-    if os.path.exists(R+f'bk_ao_{nome}.npy'): ao=np.load(R+f'bk_ao_{nome}.npy')[...,:1]; img=img*(1-.45*(1-ao)**1.2)
-    cv2.imwrite(R+f'{nome}_cor.png',(img[...,::-1]*255).round().astype(np.uint8)); np.save(R+f'lab_{nome}.npy',L)
-    t=np.load(R+f'bk_tan_{nome}.npy')[...,:3]; cv2.imwrite(R+f'{nome}_normal.png',(t[...,::-1]*255).clip(0,255).round().astype(np.uint8)); print(nome,m.mean())
+    p=np.load(R+f'bk_pos_{nome}.npy'); nn=np.load(R+f'bk_nor_{nome}.npy'); m=p[...,3]>.5; m&=np.abs(p[...,:3]).sum(-1)>1e-6
+    P=p[m][:,:3].astype(np.float64); N=nn[m][:,:3]*2-1; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; livre=np.zeros(len(P)); suave=np.zeros(len(P)); M=None
+    if nome=='Cabeca': C,mec,livre,suave=cabeca(P,N); pele=~mec
+    else: C,pele,M=corpo(P,N)
+    k=ss(.06,.0,np.abs(P[:,1]-CY))[:,None]*pele[:,None]*(np.abs(P[:,0])<.13)[:,None]; C=C*(1-k)+hf.med*k
+    C=np.where(pele[:,None],C.clip(0,1)**LUZ_PELE,C)
+    i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True)
+    def cheio(a): 
+        im=np.zeros((2048,2048)+a.shape[1:],np.float32); im[m]=a; return im[i[0],i[1]]
+    img=cheio(C.clip(0,1)); ao=np.load(R+f'bk_ao_{nome}.npy')[...,:1]; img=img*(1-.45*(1-ao)**1.2*(1-cheio(livre))[...,None])
+    cv2.imwrite(R+f'{nome}_cor.png',(img[...,::-1]*255).round().astype(np.uint8))
+    if M is not None: cv2.imwrite(R+f'{nome}_mascara.png',cv2.resize((np.dstack([np.zeros((2048,2048)),cheio(M[:,1]),cheio(M[:,0])])*255).round().astype(np.uint8),(1024,1024),interpolation=cv2.INTER_AREA))
+    t=np.load(R+f'bk_tan_{nome}.npy')[...,:3]; s=cheio(np.maximum(suave*.45,livre*.9))[...,None]; t=t*(1-s)+np.array([.5,.5,1])*s; cv2.imwrite(R+f'{nome}_normal.png',(t[...,::-1]*255).clip(0,255).round().astype(np.uint8)); print(nome,m.mean())

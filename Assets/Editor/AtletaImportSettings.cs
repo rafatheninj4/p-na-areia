@@ -17,7 +17,8 @@ namespace PeNaAreia.EditorTools
         // Versão 3: pele neutra + mapa normal de poros (Tools/Blender/acabar_atletas.py).
         // Versão 4: brilho da pele (suor e areia), trama do tecido, detalhes brancos e textura dos cabelos achada pelo nome.
         // Versão 6: atletas prontos do gerador 3D (Base/Piloto_*), com cor e relevo próprios.
-        public override uint GetVersion() => 6;
+        // Versão 7: máscara da cor do time nos atletas prontos.
+        public override uint GetVersion() => 7;
 
         /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
         void OnPreprocessTexture()
@@ -25,6 +26,7 @@ namespace PeNaAreia.EditorTools
             if (!assetPath.StartsWith(Pasta)) return;
             var importer = (TextureImporter)assetImporter;
             if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_mascara.png")) importer.sRGBTexture = false;
             if (assetPath.EndsWith("_brilho.png")) importer.sRGBTexture = false;   // alfa = lisura, não é cor
             if (assetPath.StartsWith(Pasta + "Hair/"))
             {

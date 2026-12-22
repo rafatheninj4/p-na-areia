@@ -30,11 +30,17 @@ namespace PeNaAreia.Visual
             [Tooltip("Atleta pronto que já vem com este cabelo esculpido (corpo, roupa e cabelo numa peça só). Vale no lugar do corpo base")]
             public GameObject atletaMasculino;
             public GameObject atletaFeminino;
+            [Tooltip("Onde a roupa do atleta pronto muda com o time: vermelho = cor principal, verde = cor de detalhe")]
+            public Texture2D mascaraMasculino;
+            public Texture2D mascaraFeminino;
 
             public GameObject Para(CorpoBase corpo) => corpo == CorpoBase.Feminino ? modeloFeminino : modeloMasculino;
+            public Texture2D Mascara(CorpoBase corpo) => corpo == CorpoBase.Feminino ? mascaraFeminino : mascaraMasculino;
             public GameObject AtletaPronto(CorpoBase corpo) => corpo == CorpoBase.Feminino ? atletaFeminino : atletaMasculino;
         }
 
+        [Tooltip("Pinta o uniforme dos atletas prontos com a cor da dupla")]
+        public Shader shaderUniforme;
         public List<Corpo> corpos = new List<Corpo>();
         public List<Cabelo> cabelos = new List<Cabelo>();
 

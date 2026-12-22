@@ -113,7 +113,7 @@ namespace PeNaAreia.EditorTools
             AparenciaAtleta[] looks =
             {
                 new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 0), new AparenciaAtleta(CorpoBase.Feminino, 2, 2),
-                new AparenciaAtleta(CorpoBase.Masculino, 7, 3), new AparenciaAtleta(CorpoBase.Feminino, 6, 6),
+                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 3), new AparenciaAtleta(CorpoBase.Feminino, 6, 6),
             };
             Color[] teamColors = { new Color(0.15f, 0.4f, 0.95f), new Color(0.92f, 0.22f, 0.18f) };
 
