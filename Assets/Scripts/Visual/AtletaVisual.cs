@@ -213,7 +213,7 @@ namespace PeNaAreia.Visual
         }
 
         /// <summary>Detalhe que combina com a dupla: laranja sobre cores frias, dourado sobre cores quentes.</summary>
-        static Color CorDetalhe(Color time) => time.r > time.b ? new Color(1f, 0.78f, 0.25f) : new Color(1f, 0.5f, 0.16f);
+        static Color CorDetalhe(Color time) => time.r > time.b ? new Color(1f, 0.64f, 0.12f) : new Color(1f, 0.5f, 0.16f);
 
         /// <summary>Cor média das texturas de cabelo (COR_MEDIA em Tools/Blender/gerar_cabelos.py).</summary>
         static readonly Color CorMediaCabelo = new Color(66f / 255f, 45f / 255f, 32f / 255f);

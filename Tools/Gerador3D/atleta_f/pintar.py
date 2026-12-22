@@ -53,6 +53,7 @@ def corpo(P,N):
     # dobras do pano que a arte pintou (claro e escuro em volta do tom médio de cada cor)
     lt=np.where(l==3,LT[3],LT[2]); dob=np.clip(lu0/lt,.62,1.22); dob=1+(dob-1)*(ss(.25,.6,np.abs(N[:,2]))*((l==2)|(l==3)))*ss(.6,.8,q)*ss(.12,.49,np.abs(o-.5)); pano=pano*dob[:,None]; cost=(1-.30*np.exp(-((q-.60)/.035)**2))[:,None]; pano=pano*cost
     cad=(np.abs(P[:,0]-J['Hips'][0])<.055)&(P[:,1]<.14)&(P[:,1]>-.05)&(N[:,2]>-.1); br=ss(.42,.62,pinta(f,c,P,N)[0].min(1))*cad; pano=pano*(1-br[:,None])+BRANCO*br[:,None]
+    q=q*ss(CY-.02,CY-.045,P[:,1])   # no pescoço só há pele
     m=ss(.46,.54,q)[:,None]; out=pele*(1-m)+pano*m; R_=m[:,0]*(1-k[:,0])*(1-br); G_=m[:,0]*k[:,0]*(1-br)
     for L,(a,b_,t0,t1) in an.items():
         t,dd=seg(P,a,b_); u=(ss(t0-.006,t0+.006,t)*ss(t1+.006,t1-.006,t)*(dd<.085)*(P[:,0]*a[0]>0)); lin=1-.12*np.exp(-((np.minimum(t-t0,t1-t)-.03)/.008)**2)
@@ -71,7 +72,7 @@ def cabeca(P,N):
 for nome in('Corpo','Cabeca'):
     p=np.load(R+f'bk_pos_{nome}.npy'); nn=np.load(R+f'bk_nor_{nome}.npy'); m=p[...,3]>.5; m&=np.abs(p[...,:3]).sum(-1)>1e-6
     P=p[m][:,:3].astype(np.float64); N=nn[m][:,:3]*2-1; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; livre=np.zeros(len(P)); suave=np.zeros(len(P)); M=None
-    if nome=='Cabeca': C,mec,livre,suave=cabeca(P,N); pele=~mec; mxc=C.max(1); M=np.c_[C*0][:,:3]; M[:,2]=pele*(1-livre)*ss(.22,.36,mxc)*ss(.2,.4,(mxc-C.min(1))/(mxc+1e-6))
+    if nome=='Cabeca': C,mec,livre,suave=cabeca(P,N); pele=~mec; mxc=C.max(1); M=np.c_[C*0][:,:3]; mn=C.min(1); sat_=(mxc-mn)/(mxc+1e-6); mat=60*(C[:,1]-mn)/(mxc-mn+1e-6); tom=ss(.24,.38,mxc)*ss(.38,.52,sat_)*ss(33,28,mat)*(C[:,0]>=C[:,1]); M[:,2]=np.where(pele,np.maximum((1-livre)*ss(.22,.36,mxc)*ss(.2,.4,sat_),tom),tom*(N[:,2]>.2))
     else: C,pele,M=corpo(P,N)
     k=ss(.06,.0,np.abs(P[:,1]-CY))[:,None]*pele[:,None]*(np.abs(P[:,0])<.13)[:,None]; C=C*(1-k)+hf.med*k
     C=np.where(pele[:,None],C.clip(0,1)**LUZ_PELE,C)

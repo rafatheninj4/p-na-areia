@@ -16,7 +16,10 @@ def liga(v):
     f=cv2.GaussianBlur(clara.astype(np.float32),(0,0),3); f=np.maximum(f,cv2.GaussianBlur(f,(0,0),14)*(L>Lm*.9))*(1-cv2.GaussianBlur(olhos,(0,0),4))*(1-v.cabelo); f=f[...,None]
     alvo=med*np.clip(1+.10*np.tanh((L/Lm-1)/.4),.8,1.1)[...,None]
     v.rgb=v.rgb*(1-f)+alvo*f
-    # lados do rosto muito escuros por sombra: aproxima do tom médio
+    # sombras largas pintadas no rosto: quem ilumina é o jogo, então ficam só os detalhes finos
+    L=v.rgb@np.array([.3,.59,.11],np.float32); fino=(L<Lm*.45)|(olhos>0); k=(v.a&~v.cabelo&~fino&(yy>440)).astype(np.float32)
+    baixa=cv2.GaussianBlur(L*k,(0,0),26)/(cv2.GaussianBlur(k,(0,0),26)+1e-3); g=np.clip(Lm/np.maximum(baixa,.05),.75,1.9)**.75; k2=cv2.GaussianBlur(k,(0,0),4)*(cv2.GaussianBlur(k,(0,0),26)>.05)
+    v.rgb=np.clip(v.rgb*(1+(g-1)*k2)[...,None],0,1)
     v.med=med; v.ext(v.dent>7); return v
 def viz(F,n):
     e=trimesh.Trimesh(np.zeros((n,3)),F,process=False).edges_unique; A=sp.coo_matrix((np.ones(len(e)*2),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(n,n)).tocsr(); return sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
@@ -46,7 +49,7 @@ def cor_cabeca(f,V,N,base=None):
     """base=(árvore, relevo) da malha densa"""
     x,y,z=V.T; C=f.cor(V); nz=N[:,2]; p=np.round(f.px(V)).astype(int); ax=np.abs(x)
     im_cab=f.cabelo[p[:,1].clip(0,f.hw[0]-1),p[:,0].clip(0,f.hw[1]-1)]
-    linha=np.interp(z,[-.30,-.164,-.02,.146,.22,.32,.39,.50,.61],[-.50,-.49,-.31,-.13,-.10,.035,.075,.15,.25])
+    linha=np.interp(z,[-.30,-.164,-.02,.146,.22,.32,.39,.50,.61],[-.50,-.49,-.31,-.13,-.10,.055,.115,.20,.27])
     orelha=(ax>.40)&(((z-.07)/.13)**2+((y+.265)/.165)**2<1)|(ax>.45)&(y>-.45)&(y<-.09)
     regra=(y>linha)&~orelha; frente=(nz>.45)&(z>.12); mecha=np.where(frente,im_cab|(y>.29),regra)&~orelha
     d,j=base[0].query(V,k=4); w=1/(d+1e-4); rl=(base[1][j]*w).sum(1)/w.sum(1)

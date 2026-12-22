@@ -32,7 +32,7 @@ Shader "Hidden/PeNaAreia/PintarUniforme"
                 float3 cor = tex2D(_MainTex, i.uv).rgb;
                 float3 m = tex2D(_Mascara, i.uv).rgb;
                 float luz = dot(cor, float3(0.3, 0.59, 0.11));
-                float3 principal = _CorPrincipal.rgb * luz / LuzPrincipal;
+                float3 principal = _CorPrincipal.rgb * 0.8 * luz / LuzPrincipal;   // 0.8: não estoura no sol
                 float3 detalhe = _CorDetalhe.rgb * luz / LuzDetalhe;
                 cor = lerp(cor, cor * _TomPele.rgb, m.b);
                 float3 final = cor * saturate(1 - m.r - m.g) + principal * m.r + detalhe * m.g;
