@@ -248,6 +248,7 @@ namespace PeNaAreia.EditorTools
                 ("PeF", -9.4f, 10.6f), ("PeM", -8.5f, 11.0f), ("VibraM", -5.2f, 10.4f), ("PeF", -4.3f, 11.2f), ("VibraF", 1.6f, 10.8f),
                 ("PeM", 2.6f, 10.5f), ("PeF", 6.4f, 11.1f), ("VibraM", 7.3f, 10.6f), ("PeM", 10.2f, 10.9f),
             };
+            proximoVisual[0] = 0; proximoVisual[1] = 2;   // nesta ordem, vizinhos nunca usam a mesma roupa
             foreach ((string pose, float x, float z) in plateia)
                 Banhista(pose, praia, x + R(-0.25f, 0.25f), z + R(-0.3f, 0.3f), Mathf.Atan2(-x * 0.6f, -z) * Mathf.Rad2Deg + R(-14f, 14f));
 

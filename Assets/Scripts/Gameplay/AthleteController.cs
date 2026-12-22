@@ -88,6 +88,7 @@ namespace PeNaAreia.Gameplay
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            controller.minMoveDistance = 0f; // com muitos quadros por segundo o passo para baixo é menor que o mínimo e o chão some
             stamina = staminaMax;
             groundY = transform.position.y;
             rng = new System.Random(randomSeed + playerId * 101);
@@ -336,13 +337,17 @@ namespace PeNaAreia.Gameplay
             float rate = (moving ? acceleration : deceleration) * (controller.isGrounded ? 1f : 0.3f);
             planarVelocity = Vector3.MoveTowards(planarVelocity, wish * speed, rate * dt);
 
-            if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -1f;
-            verticalVelocity -= gravity * dt;
-
+            ApplyGravity(dt);
             controller.Move((planarVelocity + Vector3.up * verticalVelocity) * dt);
 
             if (planarVelocity.sqrMagnitude > 0.1f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(planarVelocity), 12f * dt);
+        }
+
+        void ApplyGravity(float dt)
+        {
+            if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -1f;
+            verticalVelocity -= gravity * dt;
         }
 
         bool TryTouch(TouchKind type, Vector2 aim, bool waitForIdealHeight)
@@ -411,7 +416,9 @@ namespace PeNaAreia.Gameplay
         void UpdateServe(Vector2 move, Vector2 aim, bool pressed, bool held, bool released, float dt)
         {
             float z = Mathf.Clamp(transform.position.z + move.y * walkSpeed * 0.6f * dt, -Court.HalfWidth, Court.HalfWidth);
-            Teleport(new Vector3(transform.position.x, transform.position.y, z));
+            // Move, e não Teleport: é ele que atualiza o contato com o chão (sem isso a animação fica em pose de pulo).
+            ApplyGravity(dt);
+            controller.Move(new Vector3(0f, verticalVelocity * dt, z - transform.position.z));
             if (ball) ball.Hold(ServeHoldPoint());
 
             if (pressed) charging = true;

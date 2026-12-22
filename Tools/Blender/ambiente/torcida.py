@@ -46,8 +46,9 @@ def andando(r):
     bracos(r, 38, 0, 22); dobrar(r, "LeftArm", (X, 24)); dobrar(r, "RightArm", (X, -26)); dobrar(r, "LeftUpLeg", (X, -24), (Y, 7)); dobrar(r, "LeftLeg", (X, 8)); dobrar(r, "RightUpLeg", (X, 18), (Y, -7)); dobrar(r, "RightLeg", (X, 26)); dobrar(r, "RightFoot", (X, 14)); dobrar(r, "Spine", (X, -3))
 
 def sentado(r):
+    mulher = "_F_" in r.name                                                 # o short largo do homem pede a mão mais alta, sobre a coxa
     dobrar(r, "Hips", (X, -17))                                              # tronco reclinado na lona
-    for s, l in ((1, "Left"), (-1, "Right")): dobrar(r, l + "UpLeg", (X, -68 + s * 2), (Y, s * 4)); dobrar(r, l + "Leg", (X, 39 - s * 2)); dobrar(r, l + "Foot", (X, -6)); dobrar(r, l + "Arm", (Y, s * 30), (X, -4)); dobrar(r, l + "ForeArm", (X, -22), (Z, -s * 14))
+    for s, l in ((1, "Left"), (-1, "Right")): dobrar(r, l + "UpLeg", (X, -68 + s * 2), (Y, s * 4)); dobrar(r, l + "Leg", (X, 39 - s * 2)); dobrar(r, l + "Foot", (X, -6)); dobrar(r, l + "Arm", (Y, s * (30 if mulher else 4)), (X, -4 if mulher else -14)); dobrar(r, l + "ForeArm", (X, -22 if mulher else -26), (Z, -s * (14 if mulher else 4)))
     dobrar(r, "Head", (X, 14), (Z, 12))
     z = lambda osso: (r.matrix_world @ r.pose.bones["mixamorig:" + osso].head).z
     for l in ("Left", "Right"):                                               # calcanhar na areia: abre ou fecha o joelho (o quadril fica a 30,5 cm do chão)
@@ -148,6 +149,8 @@ def leve(qual):
     for m in list(alta.modifiers): alta.modifiers.remove(m)
     mw = alta.matrix_world.copy(); alta.parent = None; alta.data.transform(mw); alta.matrix_world = Matrix(); me = alta.data
     cor = {n: imagem(os.path.join(BASE, f"Piloto_{g}.fbm", n + "_cor.png"), True) for n in ("Corpo", "Cabeca")}; masc = {n: imagem(os.path.join(BASE, f"Piloto_{g}.fbm", n + "_mascara.png"), False) for n in ("Corpo", "Cabeca")}
+    from scipy.ndimage import maximum_filter, minimum_filter, gaussian_filter
+    for n, m in masc.items(): T = m[..., 1]; borda = gaussian_filter((maximum_filter(T, 9) - minimum_filter(T, 9)) * (minimum_filter(m[..., 0] + T, 5) > .8), 1.5); masc[n] = np.dstack([m, borda])     # 4º canal: contorno da estampa
     me.calc_loop_triangles(); nv, nt = len(me.vertices), len(me.loop_triangles)
     co = np.empty(nv * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     tri = np.empty(nt * 3, int); me.loop_triangles.foreach_get("vertices", tri); tri = tri.reshape(-1, 3)
@@ -182,7 +185,7 @@ def leve(qual):
     yy, xx = np.nonzero(tem == 1); p = pos[yy, xx]; achado = [arvore.find_nearest(Vector(q)) for q in p]; f = np.array([a[2] for a in achado]); h = np.array([a[0] for a in achado])
     A, B, C = (co[tri[f, i]] for i in range(3)); v0, v1, v2 = B - A, C - A, h - A; d00, d01, d11, d20, d21 = ((i * j).sum(1) for i, j in ((v0, v0), (v0, v1), (v1, v1), (v2, v0), (v2, v1))); den = d00 * d11 - d01 * d01 + 1e-20
     v = np.clip((d11 * d20 - d01 * d21) / den, 0, 1); w = np.clip((d00 * d21 - d01 * d20) / den, 0, 1); u = 1 - v - w; st = uv[lac[f, 0]] * u[:, None] + uv[lac[f, 1]] * v[:, None] + uv[lac[f, 2]] * w[:, None]
-    C0, M0 = np.zeros((len(p), 3), np.float32), np.zeros((len(p), 3), np.float32)
+    C0, M0 = np.zeros((len(p), 3), np.float32), np.zeros((len(p), 4), np.float32)
     for k, n in enumerate(nomes): s = mat[f] == k; C0[s], M0[s] = amostrar(cor[n], st[s]), amostrar(masc[n], st[s])
     pintar(qual, C0, M0, p, mat[f] == nomes.index("Cabeca"), tem, yy, xx, pos)
     o.parent = rig; mod = o.modifiers.new("a", "ARMATURE"); mod.object = rig; return rig, o
@@ -190,7 +193,7 @@ def leve(qual):
 
 def pintar(qual, cor, masc, p, cabeca, tem, yy, xx, pos):
     from PIL import Image; from scipy import ndimage
-    luz = cor @ np.array([.3, .59, .11]); S, T, pele = masc.T; c, r = map(np.array, CRANIO[qual[0]]); a = lambda v, i, f: np.clip((v - i) / (f - i), 0, 1)
+    luz = cor @ np.array([.3, .59, .11]); S, T, pele, contorno = masc.T; c, r = map(np.array, CRANIO[qual[0]]); a = lambda v, i, f: np.clip((v - i) / (f - i), 0, 1)
     face = (p[:, 1] < -.055) & (p[:, 2] < c[2] + .055); cabelo = cabeca * (1 - pele) * (1 - face) * (p[:, 2] > c[2] - .09)
     sat = (cor.max(1) - cor.min(1)) / (cor.max(1) + 1e-6); pulso = (~cabeca) * (1 - np.clip(S + T + pele, 0, 1)) * a(luz, .15, .3) * a(sat, .45, .25) * (abs(p[:, 0]) > .30)
     cima = a(p[:, 2], CINTURA[qual[0]] - .004, CINTURA[qual[0]] + .004)[:, None]; mpele = np.median(cor[(pele > .9) & ~cabeca], 0)
@@ -198,9 +201,10 @@ def pintar(qual, cor, masc, p, cabeca, tem, yy, xx, pos):
     for n, (tom, camisa, estampa, bermuda, barra, cab, bon) in enumerate(LOOKS):
         fator = linear(TONS[tom]) / linear(TONS[3]); base = cor * (1 - pele[:, None]) + cor * fator * pele[:, None]
         base = base * (1 - pulso[:, None]) + mpele * fator * np.clip(luz / .75, .5, 1.1)[:, None] * pulso[:, None]
+        luzp = luz / (.1365 * S + .3796 * T + 1e-4) * (S + T); luzp = luzp + (np.maximum(luzp, .97) - luzp) * np.clip(contorno * 1.6, 0, 1); liso = luzp[:, None] ** .8 * (S + T)[:, None] * .85     # cor única: some a marca da onda
         if n in LISTRAS: faixa = a(np.sin(p[:, 2] * 2 * math.pi / .062), .1, .35)[:, None]; cam = linear(camisa) * (1 - faixa) + linear(LISTRAS[n]) * faixa
         else: cam = None
-        tecido = lambda cp, cd: cp * .85 * (luz / .1365)[:, None] ** .8 * S[:, None] + cd * .85 * (luz / .3796)[:, None] ** .8 * T[:, None]
+        tecido = lambda cp, cd: cp * liso if np.array_equal(cp, cd) else cp * .85 * (luz / .1365)[:, None] ** .8 * S[:, None] + cd * .85 * (luz / .3796)[:, None] ** .8 * T[:, None]
         res = base * np.clip(1 - S - T, 0, 1)[:, None] + (tecido(linear(camisa), linear(estampa)) if cam is None else tecido(cam, cam)) * cima + tecido(linear(bermuda), linear(barra)) * (1 - cima)
         k = cabelo[:, None]; res = res * (1 - k) + linear(cab) * np.clip(.55 + 5 * luz, .5, 1.9)[:, None] * k
         img = np.zeros((LADO, LADO, 3)); img[yy, xx] = np.clip(res, 0, 1); by, bx = np.nonzero(tem == 2); q = pos[by, bx]
