@@ -1,5 +1,5 @@
 import bpy,os,shutil
-R='/opt/tsg/run/'; D='/home/user/p-na-areia/ArtSource/Characters/Piloto/'; bpy.ops.wm.open_mainfile(filepath=R+'rig.blend'); os.makedirs(D+'Piloto_M.fbm',exist_ok=True)
+R='/opt/tsg/run/'; D='/home/user/p-na-areia/Assets/Art/Characters/Base/'; bpy.ops.wm.open_mainfile(filepath=R+'rig.blend'); os.makedirs(D+'Piloto_M.fbm',exist_ok=True)
 for m in bpy.data.objects['Atleta_M_Corpo'].data.materials:
     for n in m.node_tree.nodes:
         if n.type=='TEX_IMAGE':

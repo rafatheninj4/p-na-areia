@@ -27,8 +27,12 @@ namespace PeNaAreia.Visual
             [Tooltip("Um modelo por corpo base, porque o cabelo é ajustado à cabeça de cada corpo")]
             public GameObject modeloMasculino;
             public GameObject modeloFeminino;
+            [Tooltip("Atleta pronto que já vem com este cabelo esculpido (corpo, roupa e cabelo numa peça só). Vale no lugar do corpo base")]
+            public GameObject atletaMasculino;
+            public GameObject atletaFeminino;
 
             public GameObject Para(CorpoBase corpo) => corpo == CorpoBase.Feminino ? modeloFeminino : modeloMasculino;
+            public GameObject AtletaPronto(CorpoBase corpo) => corpo == CorpoBase.Feminino ? atletaFeminino : atletaMasculino;
         }
 
         public List<Corpo> corpos = new List<Corpo>();

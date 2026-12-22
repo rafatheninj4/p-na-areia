@@ -25,7 +25,11 @@ namespace PeNaAreia.EditorTools
             ("Short01", 5, Raridade.Incomum, TipoDesbloqueio.Nivel, 3),
             ("Braid01", 6, Raridade.Incomum, TipoDesbloqueio.Nivel, 3),
             ("Afro01", 7, Raridade.Raro, TipoDesbloqueio.Nivel, 6),
+            ("Dreads", IdDreads, Raridade.Raro, TipoDesbloqueio.Inicial, 0),
         };
+
+        /// <summary>Dreads: atleta pronto, feito pelo gerador de Tools/Gerador3D (por enquanto só no masculino).</summary>
+        public const ushort IdDreads = 8;
 
         [MenuItem("Pé na Areia/Atualizar catálogo de atletas")]
         public static CatalogoAtletas Atualizar()
@@ -58,6 +62,7 @@ namespace PeNaAreia.EditorTools
                 item.nome = c.nome;
                 item.modeloMasculino = Modelo($"Hair/Cabelo_M_{c.nome}");
                 item.modeloFeminino = Modelo($"Hair/Cabelo_F_{c.nome}");
+                item.atletaMasculino = c.id == IdDreads ? Modelo("Base/Piloto_M") : null;
             }
 
             EditorUtility.SetDirty(catalogo);

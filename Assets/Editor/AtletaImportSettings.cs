@@ -16,7 +16,8 @@ namespace PeNaAreia.EditorTools
         // Versão 2: reimporta os atletas no URP (materiais URP Lit e recorte por alfa).
         // Versão 3: pele neutra + mapa normal de poros (Tools/Blender/acabar_atletas.py).
         // Versão 4: brilho da pele (suor e areia), trama do tecido, detalhes brancos e textura dos cabelos achada pelo nome.
-        public override uint GetVersion() => 5;
+        // Versão 6: atletas prontos do gerador 3D (Base/Piloto_*), com cor e relevo próprios.
+        public override uint GetVersion() => 6;
 
         /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
         void OnPreprocessTexture()
@@ -89,6 +90,23 @@ namespace PeNaAreia.EditorTools
             }
         }
 
+        /// <summary>Atletas prontos: cada material usa &lt;material&gt;_cor.png e &lt;material&gt;_normal.png da pasta .fbm ao lado do FBX.</summary>
+        void LigarTexturasDoAtletaPronto(Material material)
+        {
+            string pasta = System.IO.Path.ChangeExtension(assetPath, ".fbm");
+            Texture2D cor = Textura($"{pasta}/{material.name}_cor.png");
+            Texture2D normal = Textura($"{pasta}/{material.name}_normal.png");
+            if (cor && material.HasProperty("_BaseMap"))
+            {
+                material.SetTexture("_BaseMap", cor);
+                material.SetColor("_BaseColor", Color.white);
+            }
+            if (!normal || !material.HasProperty("_BumpMap")) return;
+            material.SetTexture("_BumpMap", normal);
+            material.SetFloat("_BumpScale", 1f);
+            material.EnableKeyword("_NORMALMAP");
+        }
+
         void OnPreprocessModel()
         {
             if (!assetPath.StartsWith(Pasta)) return;
@@ -125,6 +143,7 @@ namespace PeNaAreia.EditorTools
                 LigarMapasDaPele(material, assetPath);
             if (n.StartsWith("uniforme") || n.StartsWith("detalhe")) LigarTrama(material);
             if (assetPath.Contains("/Hair/")) LigarTexturaDoCabelo(material);
+            if (assetPath.StartsWith(Pasta + "Base/Piloto_")) LigarTexturasDoAtletaPronto(material);
             if (!recorte) return;
 
             if (material.HasProperty("_AlphaClip"))

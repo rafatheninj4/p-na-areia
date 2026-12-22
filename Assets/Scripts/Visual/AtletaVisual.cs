@@ -42,7 +42,9 @@ namespace PeNaAreia.Visual
             montado = true;
             montada = aparencia;
             if (!catalogo) return;
-            GameObject prefabCorpo = catalogo.ModeloDoCorpo(aparencia.corpo);
+            CatalogoAtletas.Cabelo cabelo = catalogo.BuscarCabelo(aparencia.cabelo);
+            GameObject atletaPronto = cabelo?.AtletaPronto(aparencia.corpo);
+            GameObject prefabCorpo = atletaPronto ? atletaPronto : catalogo.ModeloDoCorpo(aparencia.corpo);
             if (!prefabCorpo) return;
 
             if (Modelo) Apagar(Modelo.gameObject);
@@ -54,8 +56,7 @@ namespace PeNaAreia.Visual
             if (Animator) Animator.applyRootMotion = false;
             AlinharFrente();
 
-            CatalogoAtletas.Cabelo cabelo = catalogo.BuscarCabelo(aparencia.cabelo);
-            GameObject prefabCabelo = cabelo?.Para(aparencia.corpo);
+            GameObject prefabCabelo = atletaPronto ? null : cabelo?.Para(aparencia.corpo);
             if (prefabCabelo) VestirCabelo(prefabCabelo);
 
             if (esconderAoMontar != null)

@@ -14,7 +14,7 @@ Registre aqui a origem e a licença de todo asset importado no projeto.
 | Areia, céu, mar e pegadas | `Assets/Art/Ambiente/Shaders/` | Shaders próprios (`PeNaAreia/Areia`, `Ceu`, `Mar`, `Carimbo`) | Próprios do projeto |
 | Uniformes (top, biquíni, short), trama do tecido, relevo e brilho da pele | `Assets/Art/Characters/Base/` | Gerados por código (`Tools/Blender/acabar_atletas.py`, `realce_corpo.py`) | Próprios do projeto |
 | Arte do atleta-piloto (referência, não vai no jogo) | `ArtSource/Characters/Piloto/` | Imagem gerada por IA no Canva em 2026-12-21, personagem inventado | [Termos de IA do Canva](https://www.canva.com/policies/ai-product-terms/) |
-| Atleta-piloto 3D | `ArtSource/Characters/Piloto/Piloto_M.fbx` | Gerado da arte acima com [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (`Tools/Gerador3D/`) | Gerador com licença MIT |
+| Atleta-piloto 3D | `Assets/Art/Characters/Base/Piloto_M.fbx` | Gerado da arte acima com [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (`Tools/Gerador3D/`) | Gerador com licença MIT |
 | Roupa íntima usada só como molde na malha original | `ArtSource/Characters/Base/` | Pacote [underwear01](https://static.makehumancommunity.org/assets/assetpacks.html) (autor: Wolgade) | CC0 |
 
 O software MPFB é GPL e o MakeHuman é AGPL, mas a licença do software não se aplica aos modelos exportados
