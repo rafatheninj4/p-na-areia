@@ -25,15 +25,21 @@ float PNA_Fbm(float2 p)
     return v;
 }
 
+/// Z da linha da água em cada x: a mesma conta de CenarioPraiaBuilder.LinhaDaAgua, para areia, mar e espuma combinarem.
+float PNA_LinhaDaAgua(float x)
+{
+    return 43.0 + 1.3 * sin(x * 0.045 + 0.7) + 0.7 * sin(x * 0.11 + 2.1) + 0.3 * sin(x * 0.27);
+}
+
 // dir: direção normalizada de visão. sol: direção para o sol.
-float3 PNA_Ceu(float3 dir, float3 sol, float3 zenite, float3 horizonte, float3 corSol, float3 nuvemClara, float3 nuvemEscura,
+float3 PNA_Ceu(float3 dir, float3 sol, float3 zenite, float3 meio, float3 horizonte, float3 corSol, float3 nuvemClara, float3 nuvemEscura,
                float tamanhoSol, float cobertura, float tempo, bool comSol)
 {
     float y = dir.y;
     float alt = saturate(y);
-    // Gradiente: horizonte quente embaixo, zênite em cima (curva suave).
+    // Gradiente em três cores: horizonte quente, meio claro e zênite. Sem a do meio, laranja com azul vira roxo.
     float t = pow(alt, 0.45);
-    float3 ceu = lerp(horizonte, zenite, t);
+    float3 ceu = t < 0.42 ? lerp(horizonte, meio, smoothstep(0.0, 0.42, t)) : lerp(meio, zenite, smoothstep(0.42, 1.0, t));
 
     // Brilho em volta do sol (mais forte no horizonte, típico do pôr do sol).
     float cosSol = dot(dir, sol);

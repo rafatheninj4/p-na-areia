@@ -12,9 +12,9 @@ Shader "PeNaAreia/Areia"
         _Relevo ("Força do relevo", Range(0, 2)) = 1
         _Grao ("Força do grão", Range(0, 2)) = 0.6
         _Marcas ("Força das pegadas", Range(0, 3)) = 1
-        _ZSeca ("Z onde começa a umidade", Float) = 33
-        _ZMolhada ("Z já encharcado", Float) = 40.5
-        _CorMolhada ("Tom molhado", Color) = (0.50, 0.42, 0.34, 1)
+        _ZSeca ("Z onde começa a umidade", Float) = 29
+        _ZMolhada ("Z já encharcado", Float) = 41.5
+        _CorMolhada ("Tom molhado", Color) = (0.55, 0.50, 0.45, 1)
     }
     SubShader
     {
@@ -107,8 +107,8 @@ Shader "PeNaAreia/Areia"
 
                 // Umidade: borda irregular, areia escura, lisa e quase espelhada perto da água.
                 float borda = (PNA_Ruido(p * float2(0.12, 0.3)) - 0.5) * 5.0 + (PNA_Ruido(p * float2(0.5, 0.9)) - 0.5) * 1.2;
-                half umido = smoothstep(_ZSeca, _ZMolhada, p.y + borda);
-                cor = lerp(cor, cor * _CorMolhada.rgb, smoothstep(0.0, 0.6, umido));
+                half umido = smoothstep(_ZSeca, _ZMolhada, p.y + 43.0 - PNA_LinhaDaAgua(p.x) + borda);
+                cor = lerp(cor, cor * _CorMolhada.rgb, smoothstep(0.0, 0.8, umido));
                 n *= lerp(1.0, 0.18, umido);
 
                 float3 N = normalize(i.normalWS);
@@ -132,6 +132,8 @@ Shader "PeNaAreia/Areia"
                 sup.normalTS = half3(0, 0, 1);
                 sup.alpha = 1;
                 half4 r = UniversalFragmentPBR(d, sup);
+                // Filme de água: a areia encharcada espelha o horizonte (a cor da neblina) quando vista de raspão.
+                r.rgb = lerp(r.rgb, unity_FogColor.rgb, umido * umido * 0.7 * pow(1.0 - saturate(d.viewDirectionWS.y), 5.0));
                 r.rgb = MixFog(r.rgb, i.fog);
                 return half4(r.rgb, 1);
             }

@@ -92,6 +92,28 @@ namespace PeNaAreia.EditorTools
                 Salvar(cam, "05_atleta_frente.png");
             }
 
+            // 9 e 10. Rostos de perto: um homem e uma mulher
+            for (int i = 0; i < 2 && i < atletas.Length; i++)
+            {
+                Transform cabeca = atletas[i].GetComponent<AtletaVisual>()?.Animator?.GetBoneTransform(HumanBodyBones.Head);
+                if (!cabeca) continue;
+                Vector3 rosto = cabeca.position + Vector3.up * 0.07f, frente = atletas[i].transform.forward;
+                cam.transform.position = rosto + (frente + atletas[i].transform.right * 0.45f).normalized * 1.15f + Vector3.up * 0.04f;
+                cam.transform.LookAt(rosto);
+                cam.fieldOfView = 30f;
+                Salvar(cam, i == 0 ? "09_rosto_azul_1.png" : "10_rosto_azul_2.png");
+            }
+
+            // 11. Plateia e guarda-sóis; 12. avenida, atrás da câmera de TV
+            cam.transform.position = new Vector3(-2f, 1.9f, 5.5f);
+            cam.transform.LookAt(new Vector3(-7f, 1.2f, 14f));
+            cam.fieldOfView = 45f;
+            Salvar(cam, "11_plateia.png");
+            cam.transform.position = new Vector3(6f, 3.2f, 2f);
+            cam.transform.LookAt(new Vector3(-14f, 5f, -30f));
+            cam.fieldOfView = 55f;
+            Salvar(cam, "12_avenida.png");
+
             // 6. Close de comemoração (câmera de cinema): baixo, com o fundo desfocado
             var cinema = GameObject.Find("PosCinema")?.GetComponent<UnityEngine.Rendering.Volume>();
             if (cinema && atletas.Length > 1)
@@ -136,6 +158,7 @@ namespace PeNaAreia.EditorTools
                 {
                     anim.runtimeAnimatorController = animacao.controlador;
                     c.SampleAnimation(anim.gameObject, tempo % c.length);
+                    visual.AlinharFrente(); // fora do Play, o clipe deixa o corpo virado ao contrário
                     return;
                 }
         }
@@ -146,18 +169,18 @@ namespace PeNaAreia.EditorTools
             for (int i = 0; i < 4; i++)
             {
                 Transform t = atletas[i].transform;
-                t.position = new Vector3(-3.6f + i * 2.4f, 0f, -2f);
-                t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, 1f)); // no editor o corpo sai virado ao contrário: assim a câmera pega a frente
+                t.position = new Vector3(-7.4f + i * 2f, 0f, -1f); // tudo num lado da quadra, para o poste não tapar
+                t.rotation = Quaternion.LookRotation(new Vector3(0f, 0f, -1f));
                 var visual = atletas[i].GetComponent<AtletaVisual>();
                 var animacao = atletas[i].GetComponent<AtletaAnimacao>();
                 if (!visual || !animacao || !animacao.controlador) continue;
                 visual.Montar();
                 visual.Animator.runtimeAnimatorController = animacao.controlador;
                 foreach (AnimationClip c in animacao.controlador.animationClips)
-                    if (c.name == poses[i].clipe) { c.SampleAnimation(visual.Animator.gameObject, Mathf.Min(poses[i].tempo, c.length)); break; }
+                    if (c.name == poses[i].clipe) { c.SampleAnimation(visual.Animator.gameObject, Mathf.Min(poses[i].tempo, c.length)); visual.AlinharFrente(); break; }
             }
-            cam.transform.position = new Vector3(0f, 1.7f, -9.5f);
-            cam.transform.LookAt(new Vector3(0f, 1.1f, -2f));
+            cam.transform.position = new Vector3(-4.4f, 1.7f, -8.5f);
+            cam.transform.LookAt(new Vector3(-4.4f, 1.1f, -1f));
             cam.fieldOfView = 34f;
             Salvar(cam, arquivo);
         }

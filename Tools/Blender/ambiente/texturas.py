@@ -199,6 +199,13 @@ def tecido(nome, seed, trama=1.0):
     salvar(nome + "Cor.jpg", np.repeat((.90 + .035 * w + .07 * (d - .5))[..., None], 3, -1)); salvar(nome + "Normal.png", normal(w * .45 * trama + d * 9, 1.0))
 
 
+def trama():
+    """Malha esportiva do uniforme (10 cm por repetição), vai para a pasta dos atletas."""
+    N = 512; y, x = np.mgrid[0:N, 0:N] / N * 2 * np.pi; k = 40
+    pontos = np.abs(np.sin(x * k / 2)) ** .7 * (.6 + .4 * np.sin(y * k + np.sin(x * k / 2) * 1.6))        # colunas de ponto de malha
+    salvar(os.path.join(RAIZ, "Assets", "Art", "Characters", "Base", "tecido_normal.png"), normal(pontos * 1.5 + ruido(N, 1.8, 2, 12, 31) * 14, 1.0))
+
+
 def madeira():
     N = 1024
     y, x = np.mgrid[0:N, 0:N] / N
@@ -402,7 +409,7 @@ def marcas():
         c = np.clip(.5 + h / .05, 0, 1); salvar(nome, np.dstack([c, c, c, mascara]))
 
 
-TUDO = dict(marcas=marcas, areia=areia, tronco=tronco, folha=folha, lona=lambda: tecido("Lona", 11), madeira=madeira, palha=palha, calcadao=calcadao,
+TUDO = dict(marcas=marcas, areia=areia, tronco=tronco, folha=folha, lona=lambda: tecido("Lona", 11), trama=trama, madeira=madeira, palha=palha, calcadao=calcadao,
             asfalto=asfalto, reboco=reboco, fachadas=fachadas, rede=rede, fita=fita, bola=bola)
 
 if __name__ == "__main__":

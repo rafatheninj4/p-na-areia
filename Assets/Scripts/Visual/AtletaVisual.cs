@@ -67,7 +67,7 @@ namespace PeNaAreia.Visual
         }
 
         /// <summary>Gira o modelo para olhar para a frente do atleta, descobrindo a frente pelos quadris.</summary>
-        void AlinharFrente()
+        public void AlinharFrente()
         {
             if (!Animator || !Animator.isHuman) return;
             Transform l = Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);

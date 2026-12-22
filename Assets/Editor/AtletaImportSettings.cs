@@ -1,41 +1,91 @@
-﻿using UnityEditor;
+using UnityEditor;
 using UnityEngine;
 
 namespace PeNaAreia.EditorTools
 {
     /// <summary>
-    /// Configura automaticamente os FBX de atletas e peÃ§as (Assets/Art/Characters):
-    /// esqueleto Humanoid nos corpos base, escala em metros, materiais extraÃ­dos do FBX e sem animaÃ§Ãµes embutidas.
-    /// Todas as peÃ§as compartilham o esqueleto "mixamo_unity" gerado por Tools/Blender/gerar_atletas.py.
+    /// Configura automaticamente os FBX de atletas e peças (Assets/Art/Characters):
+    /// esqueleto Humanoid nos corpos base, escala em metros, materiais extraídos do FBX e sem animações embutidas.
+    /// Todas as peças compartilham o esqueleto "mixamo_unity" gerado por Tools/Blender/gerar_atletas.py.
     /// </summary>
     public class AtletaImportSettings : AssetPostprocessor
     {
         const string Pasta = "Assets/Art/Characters/";
+        const float CorteCabelo = 0.38f;
 
         // Versão 2: reimporta os atletas no URP (materiais URP Lit e recorte por alfa).
         // Versão 3: pele neutra + mapa normal de poros (Tools/Blender/acabar_atletas.py).
-        public override uint GetVersion() => 3;
+        // Versão 4: brilho da pele (suor e areia), trama do tecido, detalhes brancos e textura dos cabelos achada pelo nome.
+        public override uint GetVersion() => 4;
 
         /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Pasta) || !assetPath.EndsWith("_normal.png")) return;
+            if (!assetPath.StartsWith(Pasta)) return;
             var importer = (TextureImporter)assetImporter;
-            importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_brilho.png")) importer.sRGBTexture = false;   // alfa = lisura, não é cor
+            if (assetPath.StartsWith(Pasta + "Hair/"))
+            {
+                importer.alphaIsTransparency = true;
+                importer.mipMapsPreserveCoverage = true;   // sem isso as mechas somem ou serrilham de longe
+                importer.alphaTestReferenceValue = CorteCabelo;
+                importer.anisoLevel = 4;
+            }
         }
 
-        /// <summary>Liga o mapa normal da pele (pele_&lt;id&gt;_normal.png, ao lado do FBX) no material do corpo.</summary>
-        static void LigarNormalDaPele(Material material, string caminhoFbx)
+        /// <summary>Carrega uma textura garantindo que ela seja importada antes deste modelo.</summary>
+        Texture2D Textura(string caminho)
+        {
+            if (!System.IO.File.Exists(caminho)) return null;
+            context.DependsOnArtifact(caminho);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(caminho);
+        }
+
+        /// <summary>A base do cabelo aponta para um caminho que só existe na nuvem: usa a textura da pasta .fbm ao lado do FBX.</summary>
+        void LigarTexturaDoCabelo(Material material)
+        {
+            if (!material.HasProperty("_BaseMap") || material.GetTexture("_BaseMap")) return;
+            string pasta = System.IO.Path.ChangeExtension(assetPath, ".fbm");
+            if (!System.IO.Directory.Exists(pasta)) return;
+            foreach (string arquivo in System.IO.Directory.GetFiles(pasta, "*_diffuse.png"))
+            {
+                Texture2D t = Textura(arquivo.Replace('\\', '/'));
+                if (!t) continue;
+                material.SetTexture("_BaseMap", t);
+                material.SetColor("_BaseColor", Color.white);
+                return;
+            }
+        }
+
+        /// <summary>Trama fina do pano no uniforme. As UVs vêm em metros, uma repetição a cada 10 cm.</summary>
+        void LigarTrama(Material material)
+        {
+            Texture2D trama = Textura(Pasta + "Base/tecido_normal.png");
+            if (!trama || !material.HasProperty("_BumpMap")) return;
+            material.SetTexture("_BumpMap", trama);
+            material.SetFloat("_BumpScale", 0.55f);
+            material.EnableKeyword("_NORMALMAP");
+        }
+
+        /// <summary>Liga os mapas da pele (pele_&lt;id&gt;_normal.png e _brilho.png, ao lado do FBX) no material do corpo.</summary>
+        void LigarMapasDaPele(Material material, string caminhoFbx)
         {
             string id = System.IO.Path.GetFileNameWithoutExtension(caminhoFbx).Replace("Atleta_", "");
             string pasta = System.IO.Path.ChangeExtension(caminhoFbx, ".fbm");
-            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{pasta}/pele_{id}_normal.png");
-            if (!normal) return;
-            if (material.HasProperty("_BumpMap"))
+            var normal = Textura($"{pasta}/pele_{id}_normal.png");
+            if (normal && material.HasProperty("_BumpMap"))
             {
                 material.SetTexture("_BumpMap", normal);
-                material.SetFloat("_BumpScale", 1f);
+                material.SetFloat("_BumpScale", 0.8f);
                 material.EnableKeyword("_NORMALMAP");
+            }
+            Texture2D brilho = Textura($"{pasta}/pele_{id}_brilho.png");
+            if (brilho && material.HasProperty("_MetallicGlossMap"))
+            {
+                material.SetTexture("_MetallicGlossMap", brilho);
+                material.SetFloat("_Smoothness", 1f);      // multiplica o alfa do mapa
+                material.EnableKeyword("_METALLICSPECGLOSSMAP");
             }
         }
 
@@ -67,18 +117,21 @@ namespace PeNaAreia.EditorTools
             if (!assetPath.StartsWith(Pasta)) return;
             string n = material.name.ToLowerInvariant();
             bool recorte = assetPath.Contains("/Hair/") || n.Contains("eyebrow") || n.Contains("eyelash");
-            float brilho = recorte ? 0.25f : n.EndsWith(".body") ? 0.42f : 0.35f;
+            float brilho = recorte ? 0.25f : n.EndsWith(".body") ? 0.42f : n.StartsWith("uniforme") || n.StartsWith("detalhe") ? 0.18f : 0.35f;
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", brilho);
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", brilho);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
-            if (n.EndsWith(".body") && assetPath.StartsWith(Pasta + "Base/") && material.HasProperty("_BumpMap") && !material.GetTexture("_BumpMap"))
-                LigarNormalDaPele(material, assetPath);
+            if (n.EndsWith(".body") && assetPath.StartsWith(Pasta + "Base/"))
+                LigarMapasDaPele(material, assetPath);
+            if (n.StartsWith("uniforme") || n.StartsWith("detalhe")) LigarTrama(material);
+            if (assetPath.Contains("/Hair/")) LigarTexturaDoCabelo(material);
             if (!recorte) return;
 
             if (material.HasProperty("_AlphaClip"))
             {
                 material.SetFloat("_AlphaClip", 1f);
-                material.SetFloat("_Cutoff", 0.45f);
+                material.SetFloat("_Cutoff", CorteCabelo);
+                material.SetFloat("_AlphaToMask", 1f);   // com MSAA (nível Alto) as pontas dos fios ficam suaves
                 material.SetFloat("_Surface", 0f);
                 material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
                 material.EnableKeyword("_ALPHATEST_ON");

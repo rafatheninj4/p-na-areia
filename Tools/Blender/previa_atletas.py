@@ -120,13 +120,13 @@ bpy.ops.wm.read_homefile(use_empty=True)
 cena = bpy.context.scene
 cena.render.engine = "CYCLES"
 cena.cycles.device = "CPU"
-cena.cycles.samples = 48
+cena.cycles.samples = 32
 cena.cycles.use_denoising = True
 cena.render.resolution_x = 1600 if not modo_rosto else 1200
 cena.render.resolution_y = 900 if not modo_rosto else 700
 cena.view_settings.view_transform = "AgX"
 cena.view_settings.look = "AgX - Medium High Contrast"
-cena.view_settings.exposure = -0.7
+cena.view_settings.exposure = -1.9
 
 mundo = bpy.data.worlds.new("Ceu"); cena.world = mundo
 mundo.use_nodes = True
@@ -149,7 +149,7 @@ m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.62,
 m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
 chao.materials.append(m)
 
-if modo == "uniforme":
+if modo in ("uniforme", "corpo"):
     elenco = [("F", -0.45, TONS[3], CORES[0]), ("M", 0.45, TONS[6], CORES[2])]
 elif modo_rosto:
     elenco = [("M", -0.3, TONS[2], CORES[0]), ("F", 0.3, TONS[6], CORES[1])]
@@ -164,6 +164,9 @@ cena.camera = cam
 if modo == "uniforme":
     cam.data.lens = 50
     pos, alvo = Vector((1.2, -3.0, 1.25)), Vector((0, 0, 1.05))
+elif modo == "corpo":
+    cam.data.lens = 60
+    pos, alvo = Vector((0.9, -3.4, 1.2)), Vector((0, 0, 0.98))
 elif modo_rosto:
     cam.data.lens = 85
     pos, alvo = Vector((0.2, -2.6, 1.62)), Vector((0, 0, 1.56))

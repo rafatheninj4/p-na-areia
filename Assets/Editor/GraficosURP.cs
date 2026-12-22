@@ -223,8 +223,8 @@ namespace PeNaAreia.EditorTools
 
             var cor = Componente<ColorAdjustments>(perfil);
             cor.postExposure.Override(0.25f);
-            cor.contrast.Override(18f);
-            cor.saturation.Override(14f); // realismo estilizado: cores vivas como no 3on3
+            cor.contrast.Override(14f);
+            cor.saturation.Override(6f); // vivo, mas natural: com mais que isso a areia fica laranja
 
             var branco = Componente<WhiteBalance>(perfil);
             branco.temperature.Override(0f);

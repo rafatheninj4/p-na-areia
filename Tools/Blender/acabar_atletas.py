@@ -20,9 +20,12 @@ O que faz em cada Assets/Art/Characters/Base/Atleta_<M|F>.fbx:
 import bpy, bmesh, os, sys, math
 import numpy as np
 from mathutils import Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import realce_corpo
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BASE = os.path.join(RAIZ, "Assets", "Art", "Characters", "Base")
+ORIGEM = os.path.join(RAIZ, "ArtSource", "Characters", "Base")   # saída do gerar_atletas.py, guardada para refazer do zero
 RES = 2048
 
 # Tom mais claro da paleta do jogo (multiplicador 0xFFFFFF). Os outros tons multiplicam esta base.
@@ -31,7 +34,7 @@ PELE_BASE = np.array([0.95, 0.80, 0.69])
 # Formato do uniforme por corpo. Medidas em metros, relativas aos pontos achados no corpo.
 UNIFORMES = {
     "F": {"top": True, "baixo": {"cintura": 0.020, "corte_frente": 1.15, "corte_tras": 0.55}},
-    "M": {"top": False, "baixo": {"cintura": 0.060, "corte_frente": 0.55, "corte_tras": 0.35}},
+    "M": {"top": False, "short": {"cintura": 0.045, "perna": 0.40}},
 }
 
 
@@ -174,12 +177,21 @@ def assar(corpo, tipo, img, mat):
     mat.node_tree.nodes.remove(alvo)
 
 
-def acabar_pele(corpo, gid, pasta_tex):
+def assar_vetor(corpo, mat, saida, img, soma, escala):
+    """Assa um vetor do mundo (posição ou normal) por texel, codificado em 0..1."""
+    nt, L = mat.node_tree, mat.node_tree.links
+    geo = nt.nodes.new("ShaderNodeNewGeometry"); ma = nt.nodes.new("ShaderNodeVectorMath"); ma.operation = "MULTIPLY_ADD"
+    ma.inputs[1].default_value = (escala,) * 3; ma.inputs[2].default_value = (soma,) * 3
+    em = nt.nodes.new("ShaderNodeEmission"); out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    L.new(geo.outputs[saida], ma.inputs[0]); L.new(ma.outputs[0], em.inputs["Color"]); L.new(em.outputs[0], out.inputs["Surface"])
+    assar(corpo, "EMIT", img, mat)
+    for n in (geo, ma, em): nt.nodes.remove(n)
+    a = pixels(img)[..., :3]
+    return np.where((a.sum(-1) > 0)[..., None], (a - soma) / escala, 0)
+
+
+def acabar_pele(corpo, gid, pasta_tex, marcas):
     origem = textura_pele(corpo)
-    if os.path.basename(origem.filepath).startswith("pele_"):
-        log("pele já acabada, mantendo", origem.filepath)
-        return None
-    caminho_antigo = bpy.path.abspath(origem.filepath)
     neutra = pele_neutra(origem, f"pele_{gid}_neutra")
     mat, mult, bsdf = material_pele_procedural(corpo, neutra)
     nt, L = mat.node_tree, mat.node_tree.links
@@ -200,7 +212,16 @@ def acabar_pele(corpo, gid, pasta_tex):
     log("assando normal", gid)
     assar(corpo, "NORMAL", normal, mat)
 
-    for img in (albedo, normal):
+    dados = lambda n: bpy.data.images.new(n, RES, RES, alpha=False, float_buffer=True, is_data=True)
+    pos = assar_vetor(corpo, mat, "Position", dados("pos"), 2.0, 0.25 * 1.0)
+    nor = assar_vetor(corpo, mat, "Normal", dados("nor"), 2.0, 1.0)
+    pa, pn = pixels(albedo), pixels(normal)
+    pa[..., :3], pn[..., :3], bri = realce_corpo.mapas(marcas, pos, nor, pa[..., :3].copy(), pn[..., :3].copy(), log)
+    albedo.pixels.foreach_set(pa.ravel()); normal.pixels.foreach_set(pn.ravel())
+    # Brilho no formato do URP: metálico no vermelho (0), suavidade no alfa.
+    brilho = bpy.data.images.new(f"pele_{gid}_brilho", RES, RES, alpha=True, is_data=True)
+    pb = np.zeros((RES, RES, 4), np.float32); pb[..., 3] = bri; brilho.pixels.foreach_set(pb.ravel()); brilho.scale(1024, 1024)
+    for img in (albedo, normal, brilho):
         img.filepath_raw = os.path.join(pasta_tex, img.name + ".png")
         img.file_format = "PNG"
         img.save()
@@ -217,7 +238,6 @@ def acabar_pele(corpo, gid, pasta_tex):
     L.new(t_nor.outputs["Color"], nmap.inputs["Color"])
     L.new(nmap.outputs["Normal"], b.inputs["Normal"])
     L.new(b.outputs["BSDF"], o.inputs["Surface"])
-    return caminho_antigo
 
 
 # ----------------------------------------------------------------------------- uniforme
@@ -253,7 +273,7 @@ def regiao_top(P):
         alto = bz + 0.0775 - 0.0225 * c
         faixa = min(co.z - baixo, alto - co.z, ax - abs(co.x))
         alca = min(0.018 - abs(abs(co.x) - alca_x), pesc + 0.02 - co.z, co.z - baixo)
-        return max(faixa, alca)
+        return 0.5 * (faixa + alca + math.sqrt((faixa - alca) ** 2 + 0.028 ** 2)) - 0.006   # união com canto arredondado
     return campo
 
 
@@ -392,9 +412,64 @@ def reconstruir_buracos(bm, P, campo, mw):
         log("buraco refeito", len(verts_borda), "na borda,", len(novas), "faces")
 
 
-def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
-    """Copia do corpo as faces onde o campo é positivo, com borda limpa:
-    refina a malha perto da borda, corta pelo campo e alisa o contorno."""
+def regiao_short(P, rig, f):
+    """Short de praia: da cintura até uma fração da coxa, igual em volta da perna."""
+    a, b = osso(rig, "LeftUpLeg"), osso(rig, "LeftLeg")
+    barra = a.z + (b.z - a.z) * f["perna"]
+    P["barra"], P["cos"] = barra, P["quadril"].z + f["cintura"]
+
+    def campo(co):
+        c = angulo(co, P)
+        return min(P["cos"] + 0.012 * (1 - c) - co.z, co.z - barra, 0.27 - abs(co.x))
+    return campo
+
+
+def folga_short(P):
+    """Quanto o tecido do short se afasta do corpo: justo no cós, solto e com dobras na barra."""
+    q = P["quadril"]
+
+    def folga(co, n):
+        k = min(1.0, max(0.0, (P["cos"] - 0.03 - co.z) / max(0.01, P["cos"] - 0.03 - P["barra"])))
+        lado = 1.0 if co.x > 0 else -1.0
+        dentro = max(0.0, -n.x * lado)                     # entre as pernas: quase sem folga
+        a = math.atan2(co.x - lado * 0.10, -(co.y - q.y))
+        dobra = math.sin(a * 5 + co.z * 26 + lado) * 0.0062 + math.sin(a * 9 - co.z * 41 + 2 * lado) * 0.0034
+        return 0.005 + (0.003 + 0.017 * k ** 0.8 + dobra * (0.35 + k)) * (1 - 0.8 * dentro)
+    return folga
+
+
+def cortar(bm, campo, mw):
+    """Corta a malha exatamente na linha campo = 0: borda e faixas ficam lisas, sem degrau de face."""
+    val = {v: campo(mw @ v.co) for v in bm.verts}
+    for v, x in val.items():
+        if abs(x) < 1e-5: val[v] = 1e-5
+    novos = set()
+    for e in [e for e in bm.edges if val[e.verts[0]] * val[e.verts[1]] < 0]:
+        a, b = e.verts
+        if val[a] * val[b] >= 0: continue                   # um dos lados já foi puxado para a linha
+        k = val[a] / (val[a] - val[b])
+        if k < 0.02 or k > 0.98:                            # perto demais do vértice: puxa o vértice para a linha
+            v = a if k < 0.02 else b
+            v.co = a.co.lerp(b.co, k); val[v] = 0.0; novos.add(v); continue
+        _, v = bmesh.utils.edge_split(e, a, k); val[v] = 0.0; novos.add(v)
+    for f in list(bm.faces):
+        na = [v for v in f.verts if v in novos]
+        if len(na) > 2:                                      # vértices puxados: fica o par que separa os dois lados
+            vs = list(f.verts); n = len(vs)
+            def separa(a, b):
+                i, j = sorted((vs.index(a), vs.index(b))); d, g = vs[i + 1:j], vs[j + 1:] + vs[:i]
+                return d and g and len({val[v] > 0 for v in d if v not in novos}) < 2 and len({val[v] > 0 for v in g if v not in novos}) < 2
+            na = next(([a, b] for i, a in enumerate(na) for b in na[i + 1:] if separa(a, b)), [])
+        if len(na) == 2 and not any(e.other_vert(na[0]) is na[1] for e in na[0].link_edges):
+            sinais = {val[v] > 0 for v in f.verts if v not in novos}
+            if len(sinais) == 2: bmesh.utils.face_split(f, na[0], na[1])
+    bm.verts.index_update(); bm.normal_update()
+
+
+def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor, alisar=4, faixas=()):
+    """Copia do corpo as faces onde o campo é positivo, com borda limpa.
+    afastar: metros ou função (ponto, normal). faixas: cada uma é uma tupla de campos;
+    onde todos são positivos entra o material de detalhe (branco, sem a cor da dupla)."""
     mw = corpo.matrix_world
     bm = bmesh.new()
     bm.from_mesh(corpo.data)
@@ -406,6 +481,7 @@ def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
     # 2) Refina a malha (os pesos do esqueleto são interpolados junto).
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
     # 3) Corta: fica a face cujo centro está dentro.
+    cortar(bm, campo, mw)
     fora = [f for f in bm.faces if campo(mw @ f.calc_center_median()) <= 0]
     bmesh.ops.delete(bm, geom=fora, context="FACES")
     # Ilhas pequenas (restos soltos) saem.
@@ -426,7 +502,7 @@ def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
     for _ in range(3):
         pontas = [f for f in bm.faces if sum(1 for e in f.edges if e.is_boundary) >= len(f.edges) - 1]
         bmesh.ops.delete(bm, geom=pontas, context="FACES")
-    for _ in range(6):
+    for _ in range(2):
         novos = {}
         for v in bm.verts:
             viz = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
@@ -436,11 +512,16 @@ def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
             v.co = co
     # 5) Tecido não marca cada detalhe da pele: alisa por dentro (a borda fica onde está).
     miolo = [v for v in bm.verts if not v.is_boundary and v.link_faces]
-    for _ in range(4):
+    for _ in range(alisar):
         bmesh.ops.smooth_vert(bm, verts=miolo, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.normal_update()
-    for v in bm.verts:
-        v.co += v.normal * afastar
+    if callable(afastar):
+        nm = mw.to_3x3(); d = {v: afastar(mw @ v.co, (nm @ v.normal).normalized()) for v in bm.verts}
+        for _ in range(2): d = {v: 0.5 * x + 0.5 * sum(d[e.other_vert(v)] for e in v.link_edges) / max(1, len(v.link_edges)) for v, x in d.items()}
+        for v, x in d.items(): v.co += v.normal * x
+        for _ in range(2): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    else:
+        for v in bm.verts: v.co += v.normal * afastar
     nova = bpy.data.meshes.new(nome)
     bm.to_mesh(nova)
     bm.free()
@@ -464,6 +545,18 @@ def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
     for nome_mod in ("Leve", "Espessura"):
         bpy.ops.object.modifier_move_to_index(modifier=nome_mod, index=0 if nome_mod == "Leve" else 1)
     bpy.ops.object.modifier_apply(modifier="Leve")
+    # Faixas de detalhe (cós, vivos, listra lateral) e UV em metros para a trama do tecido.
+    bm = bmesh.new(); bm.from_mesh(nova)
+    for faixa in faixas:
+        for lado in faixa: cortar(bm, lado, mw)
+    uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        c = mw @ f.calc_center_median(); f.material_index = 1 if any(all(x(c) > 0 for x in fx) for fx in faixas) else 0
+        t0 = math.atan2(c.x, -(c.y - P["quadril"].y))
+        for l in f.loops:
+            q = mw @ l.vert.co; t = math.atan2(q.x, -(q.y - P["quadril"].y)); t += 2 * math.pi * round((t0 - t) / (2 * math.pi))
+            l[uv].uv = (t * 0.16 / 0.10, q.z / 0.10)
+    bm.to_mesh(nova); bm.free()
     bpy.ops.object.modifier_apply(modifier="Espessura")
     for p in nova.polygons:
         p.use_smooth = True
@@ -473,7 +566,13 @@ def gerar_peca(corpo, P, nome, campo, afastar, espessura, cor):
     b = mat.node_tree.nodes.get("Principled BSDF")
     b.inputs["Base Color"].default_value = cor
     b.inputs["Roughness"].default_value = 0.6
-    nova.materials.append(mat)
+    indices = [f.material_index for f in nova.polygons]
+    nova.materials.clear(); nova.materials.append(mat)
+    if faixas:
+        det = bpy.data.materials.get("Detalhe_Branco") or bpy.data.materials.new("Detalhe_Branco")
+        det.use_nodes = True; det.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (0.86, 0.86, 0.84, 1)
+        nova.materials.append(det)
+        nova.polygons.foreach_set("material_index", indices)
     log("peça", nome, len(nova.polygons), "faces")
     return obj
 
@@ -489,8 +588,17 @@ def acabar_uniforme(rig, corpo, gid):
     branco = (0.92, 0.92, 0.92, 1.0)   # o jogo tinge com a cor da dupla
     pecas = []
     if forma["top"]:
-        pecas.append(gerar_peca(corpo, P, "Uniforme_Top", regiao_top(P), 0.005, 0.0025, branco))
-    pecas.append(gerar_peca(corpo, P, "Uniforme_Baixo", regiao_baixo(P, forma["baixo"]), 0.004, 0.0025, branco))
+        bz = P["busto"].z
+        elastico = (lambda co: bz - 0.052 - co.z,)
+        pecas.append(gerar_peca(corpo, P, "Uniforme_Top", regiao_top(P), 0.005, 0.0025, branco, faixas=[elastico]))
+    if "short" in forma:
+        campo = regiao_short(P, rig, forma["short"]); q = P["quadril"]
+        cos = (lambda co: co.z - (P["cos"] + 0.012 * (1 - angulo(co, P)) - 0.030),)
+        listra = (lambda co: co.y - q.y + 0.006, lambda co: q.y + 0.026 - co.y, lambda co: abs(co.x) - 0.115)
+        barra = (lambda co: P["barra"] + 0.012 - co.z,)
+        pecas.append(gerar_peca(corpo, P, "Uniforme_Baixo", campo, folga_short(P), 0.0022, branco, alisar=9, faixas=[cos, listra, barra]))
+    else:
+        pecas.append(gerar_peca(corpo, P, "Uniforme_Baixo", regiao_baixo(P, forma["baixo"]), 0.004, 0.0025, branco))
     return pecas
 
 
@@ -512,19 +620,32 @@ def exportar(rig, caminho):
     log("exportado", caminho)
 
 
+def prender_na_cabeca(rig):
+    """O MakeHuman exporta olhos, sobrancelhas e cílios sem peso: no jogo eles ficavam parados no ar quando a cabeça mexia."""
+    cabeca = next(b.name for b in rig.data.bones if b.name.endswith(":Head"))
+    for o in bpy.data.objects:
+        if o.type != "MESH" or any(v.groups for v in o.data.vertices): continue
+        g = o.vertex_groups.get(cabeca) or o.vertex_groups.new(name=cabeca)
+        g.add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        log("preso na cabeça:", o.name)
+
+
 def acabar(gid):
+    import shutil
     fbx = os.path.join(BASE, f"Atleta_{gid}.fbx")
     pasta_tex = os.path.join(BASE, f"Atleta_{gid}.fbm")
-    rig, corpo = importar(fbx)
-    antiga = acabar_pele(corpo, gid, pasta_tex)
+    rig, corpo = importar(os.path.join(ORIGEM, f"Atleta_{gid}.fbx"))
+    # Olhos, sobrancelhas e cílios continuam com as texturas que já estão na pasta do jogo.
+    for img in bpy.data.images:
+        destino = os.path.join(pasta_tex, os.path.basename(img.filepath))
+        if os.path.isfile(destino): img.filepath = destino
+    marcas = realce_corpo.esculpir(rig, corpo, gid, log)
+    acabar_pele(corpo, gid, pasta_tex, marcas)
     acabar_uniforme(rig, corpo, gid)
+    prender_na_cabeca(rig)
     exportar(rig, fbx)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
     log("triangulos", gid, tris)
-    # A textura antiga do MakeHuman deixa de ser usada.
-    for f in ((antiga, antiga + ".meta") if antiga else ()):
-        if os.path.isfile(f):
-            os.remove(f)
 
 
 if __name__ == "__main__":
