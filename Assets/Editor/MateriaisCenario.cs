@@ -128,9 +128,17 @@ namespace PeNaAreia.EditorTools
             raiz.transform.localPosition = posicao;
             raiz.transform.localRotation = Quaternion.Euler(0f, giro, 0f);
             raiz.transform.localScale = Vector3.one * escala;
-            if (estatico) foreach (Transform t in raiz.GetComponentsInChildren<Transform>()) t.gameObject.isStatic = true;
+            if (estatico) foreach (Transform t in raiz.GetComponentsInChildren<Transform>()) MarcarEstatico(t.gameObject);
             return raiz;
         }
+
+        /// <summary>
+        /// Parado para o batching e as sondas de reflexo, mas fora do bake de luz: a cena não usa lightmaps e, com o cenário
+        /// inteiro marcado como ContributeGI, o Lightmapping.Bake() não terminava.
+        /// </summary>
+        public static void MarcarEstatico(GameObject go) =>
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
+                                                       StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
     }
 
     /// <summary>Regras de importação dos modelos e das texturas do cenário.</summary>

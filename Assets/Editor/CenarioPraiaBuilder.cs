@@ -132,7 +132,7 @@ namespace PeNaAreia.EditorTools
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = MaterialAreia();
             r.shadowCastingMode = ShadowCastingMode.Off;
-            go.isStatic = true;
+            MateriaisCenario.MarcarEstatico(go);
         }
 
         /// <summary>Areia com shader próprio (PeNaAreia/Areia): sem repetição visível, molhada perto do mar, com as pegadas da partida.</summary>
@@ -291,7 +291,7 @@ namespace PeNaAreia.EditorTools
             go.transform.position = pos;
             go.transform.localScale = escala;
             go.GetComponent<Renderer>().sharedMaterial = mat;
-            go.isStatic = true;
+            MateriaisCenario.MarcarEstatico(go);
             return go;
         }
 

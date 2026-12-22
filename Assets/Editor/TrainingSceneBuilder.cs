@@ -377,7 +377,7 @@ namespace PeNaAreia.EditorTools
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = fita;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                go.isStatic = true;
+                MateriaisCenario.MarcarEstatico(go);
 
                 // Corda de cada canto até a estaca enterrada, na diagonal para fora.
                 Vector3 fora = new Vector3(Mathf.Sign(cantos[k].x), 0f, Mathf.Sign(cantos[k].z)).normalized;
@@ -396,7 +396,7 @@ namespace PeNaAreia.EditorTools
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, b - a);
             go.transform.localScale = new Vector3(raio * 2f, Vector3.Distance(a, b) / 2f, raio * 2f);
             go.GetComponent<Renderer>().sharedMaterial = MateriaisCenario.Pegar("Corda");
-            go.isStatic = true;
+            MateriaisCenario.MarcarEstatico(go);
         }
 
         /// <summary>Rede de verdade: pano que balança (RedeFisica), postes acolchoados afastados, cordas, estais e antenas.</summary>
