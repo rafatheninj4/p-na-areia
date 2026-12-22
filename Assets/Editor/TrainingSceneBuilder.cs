@@ -130,11 +130,8 @@ namespace PeNaAreia.EditorTools
             BroadcastCamera cam = CreateCamera(ball.transform, athletes[0].transform);
 
             // Seta amarela em cima de quem você controla
-            var indicator = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            GameObject indicator = MateriaisCenario.Modelo("Seta", null, Vector3.zero, estatico: false, sombra: false) ?? new GameObject();
             indicator.name = "VoceControla";
-            Object.DestroyImmediate(indicator.GetComponent<Collider>());
-            indicator.transform.localScale = new Vector3(0.35f, 0.06f, 0.35f);
-            indicator.GetComponent<Renderer>().sharedMaterial = GetMaterial("Indicador", new Color(1f, 0.9f, 0.1f));
 
             var matchGo = new GameObject("ModoPartida");
             var match = matchGo.AddComponent<MatchMode>();
@@ -303,6 +300,7 @@ namespace PeNaAreia.EditorTools
             dados.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             dados.antialiasingQuality = AntialiasingQuality.High;
             dados.renderShadows = true;
+            dados.dithering = true; // tira os degraus do degradê do céu
             dados.requiresDepthOption = CameraOverrideOption.UsePipelineSettings;
         }
 
@@ -442,7 +440,8 @@ namespace PeNaAreia.EditorTools
                 go.transform.SetParent(rede.transform, false);
                 var r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterial = MateriaisCenario.Pegar(material);
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                // Só as faixas fazem sombra: os fios são finos demais para o mapa de sombra e viravam um bloco escuro na areia.
+                r.shadowCastingMode = nome == "Faixas" ? UnityEngine.Rendering.ShadowCastingMode.TwoSided : UnityEngine.Rendering.ShadowCastingMode.Off;
                 return go.AddComponent<MeshFilter>();
             }
         }

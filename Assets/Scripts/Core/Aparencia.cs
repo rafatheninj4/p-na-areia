@@ -73,7 +73,7 @@ namespace PeNaAreia.Core
     {
         public static readonly uint[] Multiplicadores =
         {
-            0xFFFFFF, 0xF2D9C4, 0xE0BC9A, 0xC99A72, 0xA87650, 0x8A5A3A, 0x6E4429, 0x55331F,
+            0xF6E6DA, 0xEED3BD, 0xE0BC9A, 0xC99A72, 0xA87650, 0x8A5A3A, 0x6E4429, 0x55331F,
         };
 
         public static int Quantidade => Multiplicadores.Length;

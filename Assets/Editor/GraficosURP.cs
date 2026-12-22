@@ -144,8 +144,8 @@ namespace PeNaAreia.EditorTools
             Definir(so, "m_ShadowCascadeCount", n.cascatas);
             Definir(so, "m_Cascade2Split", 0.3f);
             Definir(so, "m_Cascade4Split", new Vector3(0.08f, 0.22f, 0.5f));
-            Definir(so, "m_ShadowDepthBias", 0.8f);
-            Definir(so, "m_ShadowNormalBias", 0.6f);
+            Definir(so, "m_ShadowDepthBias", 0.35f);
+            Definir(so, "m_ShadowNormalBias", 0.25f);
             Definir(so, "m_SoftShadowsSupported", n.sombrasSuaves);
             Definir(so, "m_SoftShadowQuality", 2); // médio
             Definir(so, "m_SupportsDynamicBatching", false);

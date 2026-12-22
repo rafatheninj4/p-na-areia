@@ -16,7 +16,7 @@ namespace PeNaAreia.EditorTools
         // Versão 2: reimporta os atletas no URP (materiais URP Lit e recorte por alfa).
         // Versão 3: pele neutra + mapa normal de poros (Tools/Blender/acabar_atletas.py).
         // Versão 4: brilho da pele (suor e areia), trama do tecido, detalhes brancos e textura dos cabelos achada pelo nome.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
         void OnPreprocessTexture()
@@ -77,7 +77,7 @@ namespace PeNaAreia.EditorTools
             if (normal && material.HasProperty("_BumpMap"))
             {
                 material.SetTexture("_BumpMap", normal);
-                material.SetFloat("_BumpScale", 0.8f);
+                material.SetFloat("_BumpScale", 0.6f);
                 material.EnableKeyword("_NORMALMAP");
             }
             Texture2D brilho = Textura($"{pasta}/pele_{id}_brilho.png");

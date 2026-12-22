@@ -395,11 +395,16 @@ def morro_pao():
 
 def morro_dois():
     """Dois picos vizinhos com a crista descendo para o mar."""
-    return relevo("MorroDois", 230, 110, 104, 50, lambda x, y, a, b: 165 * g(x, y, 46 + a * 24, 0, 56, 50, 1.7) + 108 * g(x, y, -44 + a * 20, -6, 46, 42, 1.8) + 66 * g(x, y, 135, 10, 90, 60, 2) + 30 * g(x, y, -10, 0, 190, 80, 4) + a * 34 + b * 8 - 12, 8, 1.35)
+    return relevo("MorroDois", 230, 110, 104, 50, lambda x, y, a, b: 165 * g(x, y, 46 + a * 24, 0, 62, 54, 2.7) + 108 * g(x, y, -44 + a * 20, -6, 50, 44, 2.5) + 66 * g(x, y, 135, 10, 90, 60, 2) + 30 * g(x, y, -10, 0, 190, 80, 4) + a * 34 + b * 8 - 12, 8, 1.35)
 
 
 def serra():
     return relevo("Serra", 420, 90, 120, 26, lambda x, y, a, b: (92 + 40 * np.sin(x / 71) + 26 * np.sin(x / 33 + 1)) * np.exp(-(y / 52) ** 2) * suave(-420, -300, x) * suave(420, 300, x) + a * 40 + b * 9 - 10, 13, 1.5)
+
+
+def seta():
+    """Marcador de quem você controla: ponta para baixo, lados levemente cavados."""
+    m = Malha(); m.giro([(0, 0), (.030, .035), (.062, .085), (.098, .145), (.104, .160), (.094, .170), (0, .158)], "SetaJogador", 20); return m
 
 
 def ilha():
@@ -414,7 +419,7 @@ TUDO = {
     "Quiosque": quiosque, "PostoSalvaVidas": posto, "Banco": banco, "Lixeira": lixeira, "PosteOrla": poste_orla, "TrechoOrla": calcadao, "Carro": carro, "Veleiro": barco,
     "PredioA": lambda: predio(1, 11, 6, "JanelasA", "RebocoClaro", "varanda"), "PredioB": lambda: predio(2, 13, 4, "JanelasB", "RebocoCinza", "faixa"),
     "PredioC": lambda: predio(3, 9, 7, "JanelasC", "RebocoCreme", "varanda"), "PredioD": lambda: predio(4, 15, 5, "JanelasB", "RebocoAzul", "varanda"), "PredioE": lambda: predio(5, 8, 5, "JanelasA", "RebocoAreia", "janela"),
-    "MorroPao": morro_pao, "MorroDois": morro_dois, "Serra": serra, "Ilha": ilha,
+    "MorroPao": morro_pao, "MorroDois": morro_dois, "Serra": serra, "Ilha": ilha, "Seta": seta,
 }
 
 

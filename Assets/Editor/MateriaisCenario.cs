@@ -137,8 +137,7 @@ namespace PeNaAreia.EditorTools
         /// inteiro marcado como ContributeGI, o Lightmapping.Bake() não terminava.
         /// </summary>
         public static void MarcarEstatico(GameObject go) =>
-            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
-                                                       StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ReflectionProbeStatic);
     }
 
     /// <summary>Regras de importação dos modelos e das texturas do cenário.</summary>

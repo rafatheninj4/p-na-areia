@@ -272,7 +272,7 @@ namespace PeNaAreia.EditorTools
         static void Banhista(string pose, Transform pai, float x, float z, float giro)
         {
             string pele = pose.EndsWith("F") ? "BanhistaPeleF" : "BanhistaPeleM";
-            int tom = rng.Next(TonsDePele.Quantidade), roupa = rng.Next(CoresRoupa.Length), cabelo = rng.Next(CoresCabelo.Length);
+            int tom = rng.Next(TonsDePele.Quantidade - 1), roupa = rng.Next(CoresRoupa.Length), cabelo = rng.Next(CoresCabelo.Length);
             uint m = TonsDePele.Multiplicadores[tom];
             var cor = new Color((m >> 16 & 255) / 255f, (m >> 8 & 255) / 255f, (m & 255) / 255f);
             Pousar("Banhista" + pose, pai, x, z, giro, R(0.95f, 1.04f), troca: new Dictionary<string, Material>
@@ -293,6 +293,8 @@ namespace PeNaAreia.EditorTools
             Longe("MorroDois", -430f, 260f, -59f, 0.8f);
             Longe("Serra", -250f, 820f, -6f, 1.1f);
             Longe("Serra", 480f, 860f, 12f, 1.2f);
+            Longe("Serra", 780f, 70f, 90f, 1f);           // fecha o fim da praia dos dois lados
+            Longe("Serra", -780f, 40f, -90f, 1f);
             Longe("Ilha", -92f, 270f, 14f, 1f);
             Longe("Ilha", 60f, 640f, 160f, 1.3f);
             Longe("Veleiro", -48f, 128f, 60f, 1f);

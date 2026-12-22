@@ -60,7 +60,7 @@ def folha(saida, nomes, T=480):
     ims = []
     for n in nomes:
         n, _, az = n.partition("@"); az = math.radians(float(az or 32))
-        bpy.ops.wm.read_homefile(use_empty=True); obs = importar(n)
+        bpy.ops.wm.read_homefile(use_empty=True); obs = [o for parte in n.split("+") for o in importar(parte)]      # "Cadeira+BanhistaSentaM" monta junto
         for m in bpy.data.materials: material(m)
         ps = np.array([o.matrix_world @ v.co for o in obs for v in o.data.vertices]); lo, hi = ps.min(0), ps.max(0); c = (lo + hi) / 2; r = np.linalg.norm(hi - lo) / 2
         bpy.ops.mesh.primitive_plane_add(size=r * 40, location=(c[0], c[1], lo[2] if n in ("Bola",) else min(0, 0) )); p = bpy.data.materials.new("chao"); p.diffuse_color = (1, 1, 1, 1); p.use_nodes = True; p.node_tree.nodes["Principled BSDF"].inputs[0].default_value = (.62, .52, .38, 1); bpy.context.object.data.materials.append(p)

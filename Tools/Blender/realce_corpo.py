@@ -105,6 +105,12 @@ def mapas(m, pos, nor, cor, normal, log):
     ruid = nd.gaussian_filter(rng.normal(0, 1, (H, W)), 9, mode="wrap"); ruid /= ruid.std(); fino = nd.gaussian_filter(rng.normal(0, 1, (H, W)), 1.3, mode="wrap"); fino /= fino.std()
     c = cor[ok]; verm = np.clip(verm, 0, 1) * (1 + .25 * ruid[ok]); c = c * (1 - verm[:, None] * np.array([.02, .115, .125]))
     vale = np.clip(-h / .003, 0, 1); c *= 1 - vale[:, None] * np.array([.10, .16, .18])
+    # a textura masculina vem de uma pele escura: palmas, solas e lábios sobram quase brancos. Segura o que passa do tom do corpo.
+    lum = c.mean(1); med = np.median(lum); teto = med * 1.10; alto_ = lum > med; c[alto_] *= ((med + (teto - med) * np.tanh((lum[alto_] - med) / (teto - med))) / lum[alto_])[:, None]
+    # lábios: rosado em volta da boca, com o meio (a linha entre eles) mais escuro
+    olho = o("LeftEye"); bz, by = {"M": (.0722, .0265), "F": (.0608, .030)}[m.gid]; dx = P[:, 0] / .0265; dz = (P[:, 2] - (olho.z - bz)) / (.0105 * np.sqrt(np.clip(1 - .75 * dx ** 2, .05, 1)))
+    boca = suave(1.25, .75, np.hypot(np.clip(np.abs(dx) - .55, 0, 9) * 2.0, dz)) * (P[:, 1] < olho.y - by + .022)
+    tom = c.mean(1, keepdims=True) * np.array([1.10, .78, .74]); tom = tom * (np.clip(lum, .0, med)[:, None] / np.maximum(lum, 1e-3)[:, None] * .5 + .45); c = c * (1 - .72 * boca[:, None]) + tom * .72 * boca[:, None]
     # pintas e sardas discretas
     pint = (fino > 3.35)[ok] & (rng.random(len(P)) < .9) & (P[:, 2] < o("Neck").z); c[pint] *= (.72, .62, .56)
     # areia grudada: sola e dedos cheios, some até o meio da canela; um pouco nos joelhos e antebraços
@@ -115,8 +121,8 @@ def mapas(m, pos, nor, cor, normal, log):
     # areia dá relevo de grão
     a2 = campo(areia); n = normal * 2 - 1; gx = np.gradient(fino, axis=1) * a2 * .5; gy = np.gradient(fino, axis=0) * a2 * .5; n[..., 0] -= gx; n[..., 1] -= gy; n /= np.linalg.norm(n, axis=-1, keepdims=True); normal = n * .5 + .5
     # suor: testa, ombros, peito e costas brilham mais; areia é fosca
-    alto = suave(o("Hips").z, o("Neck").z, P[:, 2]); br = .36 + .16 * alto + .07 * np.clip(N[:, 2], 0, 1) + .035 * ruid[ok] + .03 * fino[ok] - .06 * vale; br = np.where(areia > 0, br * (1 - areia) + .08 * areia, br)
-    brilho = np.full((H, W), .42, np.float32); brilho[ok] = np.clip(br, .05, .72)
+    alto = suave(o("Hips").z, o("Neck").z, P[:, 2]); br = .33 + .12 * alto + .05 * np.clip(N[:, 2], 0, 1) + .025 * ruid[ok] + .008 * fino[ok] - .06 * vale; br = np.where(areia > 0, br * (1 - areia) + .08 * areia, br)
+    brilho = np.full((H, W), .42, np.float32); brilho[ok] = np.clip(br, .05, .56)
     # sangra as bordas das ilhas de UV
     ind = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True); nova = nova[tuple(ind)]; brilho = brilho[tuple(ind)]
     log("pele realçada", round(float(ok.mean()) * 100), "% da textura usada")

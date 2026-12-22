@@ -80,7 +80,7 @@ namespace PeNaAreia.Visual
                 // Vem de trás da câmera (-z), um pouco de cima: simula o céu e a areia rebatendo luz no rosto.
                 preenchimento.transform.rotation = Quaternion.Euler(25f, -15f, 0f);
                 preenchimento.color = Color.Lerp(p.meio, p.horizonte, 0.6f);
-                preenchimento.intensity = horario == Horario.Noite ? 0.1f : 0.55f;
+                preenchimento.intensity = horario == Horario.Noite ? 0.1f : 0.75f;
                 preenchimento.shadows = LightShadows.None;
             }
             if (refletores != null)

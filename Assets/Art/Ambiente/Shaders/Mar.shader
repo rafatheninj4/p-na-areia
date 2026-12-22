@@ -67,9 +67,10 @@ Shader "PeNaAreia/Mar"
             // Uma linha de arrebentação a c metros da beira, com trechos sem onda.
             float Arrebentacao(float x, float dPraia, float vaiVem, float corte, float c, float largura, float forca)
             {
-                float centro = c + vaiVem + (PNA_Ruido(float2(x * 0.06 + c, c)) - 0.5) * 4.0;
+                float centro = c + vaiVem + (PNA_Ruido(float2(x * 0.05 + c, c)) - 0.5) * 7.0 + (PNA_Ruido(float2(x * 0.21 + c, 7.0)) - 0.5) * 2.0;
+                largura *= 0.5 + PNA_Ruido(float2(x * 0.13, c * 1.7));
                 float faixa = saturate(1.0 - abs(dPraia - centro) / largura);
-                return saturate(faixa * forca * 2.3 - (1.0 - corte) * 1.15) * smoothstep(0.35, 0.6, PNA_Ruido(float2(x * 0.035 + c * 3.1, c)));
+                return saturate(faixa * forca * 2.3 - (1.0 - corte) * 1.15) * smoothstep(0.42, 0.66, PNA_Ruido(float2(x * 0.045 + c * 3.1, c)));
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -113,13 +114,12 @@ Shader "PeNaAreia/Mar"
                 float3 h = normalize(sol + v);
                 c += luz.color * pow(saturate(dot(n, h)), exp2(8.0 * _Suavidade)) * 1.6 * luz.shadowAttenuation;
 
-                // Espuma: a língua d'água na beira, que vai e volta, e três linhas de arrebentação.
+                // Espuma: a língua d'água na beira, que vai e volta, e duas linhas de arrebentação.
                 float vaiVem = sin(t * 0.6) * 0.8;
                 float corte = PNA_Fbm(float2(p.x * 0.35 + t * 0.15, p.y * 0.9));
                 float espuma = saturate(saturate(1.0 - abs(dPraia - 0.2 - vaiVem) / 1.6) * 2.9 - (1.0 - corte) * 1.15);
-                espuma += Arrebentacao(p.x, dPraia, vaiVem, corte, 5.5, 1.1, 0.95);
-                espuma += Arrebentacao(p.x, dPraia, vaiVem, corte, 13.0, 1.2, 0.80);
-                espuma += Arrebentacao(p.x, dPraia, vaiVem, corte, 23.0, 1.3, 0.65);
+                espuma += Arrebentacao(p.x, dPraia, vaiVem, corte, 7.5, 2.4, 1.0);
+                espuma += Arrebentacao(p.x, dPraia, vaiVem, corte, 18.0, 2.8, 0.9);
                 espuma = saturate(espuma * lerp(0.55, 1.25, PNA_Ruido(p * float2(1.7, 2.6))));
                 float3 corEspuma = _CorEspuma.rgb * (luz.color * 0.38 * luz.shadowAttenuation + _CorHorizonte.rgb * 0.30);
                 c = lerp(c, corEspuma, espuma * 0.9);

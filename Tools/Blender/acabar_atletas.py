@@ -620,6 +620,20 @@ def exportar(rig, caminho):
     log("exportado", caminho)
 
 
+def esconder_pele(corpo, pecas, distancia=0.07, margem=3):
+    """Tira a pele que o uniforme cobre, menos uma margem na borda: agachado ou correndo, ela atravessava o pano."""
+    from mathutils.bvhtree import BVHTree
+    mw = corpo.matrix_world; arvores = []
+    for o in pecas:
+        b = bmesh.new(); b.from_mesh(o.data); b.transform(o.matrix_world); arvores.append(BVHTree.FromBMesh(b)); b.free()
+    bm = bmesh.new(); bm.from_mesh(corpo.data); bm.normal_update(); nm = mw.to_3x3()
+    coberta = {f for f in bm.faces if any(t.ray_cast(mw @ f.calc_center_median(), (nm @ f.normal).normalized(), distancia)[0] is not None for t in arvores)}
+    for _ in range(margem):
+        coberta = {f for f in coberta if all(g in coberta for e in f.edges for g in e.link_faces)}
+    bmesh.ops.delete(bm, geom=list(coberta), context="FACES"); bm.to_mesh(corpo.data); bm.free()
+    log("pele escondida:", len(coberta), "faces")
+
+
 def prender_na_cabeca(rig):
     """O MakeHuman exporta olhos, sobrancelhas e cílios sem peso: no jogo eles ficavam parados no ar quando a cabeça mexia."""
     cabeca = next(b.name for b in rig.data.bones if b.name.endswith(":Head"))
@@ -641,7 +655,7 @@ def acabar(gid):
         if os.path.isfile(destino): img.filepath = destino
     marcas = realce_corpo.esculpir(rig, corpo, gid, log)
     acabar_pele(corpo, gid, pasta_tex, marcas)
-    acabar_uniforme(rig, corpo, gid)
+    esconder_pele(corpo, acabar_uniforme(rig, corpo, gid))
     prender_na_cabeca(rig)
     exportar(rig, fbx)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")

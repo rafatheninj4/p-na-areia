@@ -22,5 +22,5 @@ for k in "ABC": M("Janelas"+k,tex=f"Janelas{k}Cor.jpg",liso=.78,emissao=(1.6,1.4
 M("VidroVaranda",(.55,.70,.72),liso=.9,alfa=.35,dupla=True); M("VidroCarro",(.05,.06,.07),liso=.92); M("PinturaCarro",(.70,.71,.73),liso=.82,metal=.3); M("Vela",(.97,.96,.92),"LonaCor.jpg",liso=.1,dupla=True)
 for n in ("MorroPao","MorroDois","Serra","Ilha"): M(n,tex=n+"Cor.jpg",liso=.06)
 for g in "FM": M("BanhistaPele"+g,(.88,.74,.62),f"BanhistaPele{g}Cor.jpg",liso=.38)
-M("BanhistaRoupa",(.85,.25,.18),liso=.25,dupla=True); M("BanhistaCabelo",(.07,.05,.035),liso=.35,dupla=True); M("Canga",(.95,.55,.20),"LonaCor.jpg","LonaNormal.png",.6,.1,dupla=True)
+M("BanhistaRoupa",(.85,.25,.18),liso=.25,dupla=True); M("SetaJogador",(1,.80,.08),liso=.5); M("BanhistaCabelo",(.07,.05,.035),liso=.35,dupla=True); M("Canga",(.95,.55,.20),"LonaCor.jpg","LonaNormal.png",.6,.1,dupla=True)
 print("{\"itens\": [\n"+",\n".join(json.dumps(i) for i in I)+"\n]}")
