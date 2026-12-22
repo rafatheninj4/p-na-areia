@@ -18,7 +18,10 @@ A base original fica guardada em ArtSource/Characters/Hair/ para o script poder 
 """
 import bpy, bmesh, os, sys, math, random, shutil
 import numpy as np
+import zlib
+from PIL import Image
 from mathutils import Vector
+from mathutils.geometry import barycentric_transform, intersect_point_tri
 from mathutils.bvhtree import BVHTree
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -30,13 +33,13 @@ VARIANTES = 4
 
 # penteado: tipo de fluxo, quantidade de mechas, comprimento (m), largura (m), quanto levanta da base (m)
 ESTILOS = {
-    "Short01":    dict(fluxo="curto", n=520, comp=(0.030, 0.050), larg=(0.010, 0.016), sobe=0.004),
-    "Short02":    dict(fluxo="curto", n=560, comp=(0.035, 0.060), larg=(0.010, 0.016), sobe=0.005),
-    "Short04":    dict(fluxo="curto", n=480, comp=(0.022, 0.038), larg=(0.008, 0.013), sobe=0.003),
-    "Afro01":     dict(fluxo="afro", n=900, comp=(0.018, 0.030), larg=(0.010, 0.018), sobe=0.010),
-    "Ponytail01": dict(fluxo="rabo", n=750, comp=(0.050, 0.090), larg=(0.010, 0.016), sobe=0.003),
-    "Braid01":    dict(fluxo="rabo", n=700, comp=(0.045, 0.080), larg=(0.009, 0.014), sobe=0.003),
-    "Bob02":      dict(fluxo="chanel", n=750, comp=(0.060, 0.110), larg=(0.012, 0.020), sobe=0.004),
+    "Short01":    dict(fluxo="curto", n=760, comp=(0.036, 0.062), larg=(0.006, 0.010), sobe=0.0030),
+    "Short02":    dict(fluxo="curto", n=800, comp=(0.044, 0.076), larg=(0.006, 0.010), sobe=0.0035),
+    "Short04":    dict(fluxo="curto", n=760, comp=(0.024, 0.042), larg=(0.005, 0.008), sobe=0.0022),
+    "Afro01":     dict(fluxo="afro", n=1700, comp=(0.014, 0.024), larg=(0.005, 0.008), sobe=0.009),
+    "Ponytail01": dict(fluxo="rabo", n=1000, comp=(0.065, 0.115), larg=(0.006, 0.010), sobe=0.0025),
+    "Braid01":    dict(fluxo="rabo", n=1000, comp=(0.060, 0.105), larg=(0.006, 0.010), sobe=0.0025),
+    "Bob02":      dict(fluxo="chanel", n=1000, comp=(0.080, 0.140), larg=(0.007, 0.012), sobe=0.0030),
 }
 
 
@@ -46,59 +49,71 @@ def log(*a):
 
 # ----------------------------------------------------------------------------- textura de fios
 
+COR_MEDIA = np.array([66, 45, 32], np.float32) / 255       # castanho escuro; AtletaVisual.CorMediaCabelo usa o mesmo valor para tingir
+
+
 def desenhar_textura(caminho, seed=7):
     """Atlas com 4 variações de mecha lado a lado. Raiz em cima (v=1), ponta embaixo (v=0)."""
     rng = np.random.default_rng(seed)
     L, A = 256, 1024
     img = np.zeros((A, L * VARIANTES, 4), dtype=np.float32)
-    ys = np.arange(A)
+    yy, xx = np.mgrid[0:A, 0:L].astype(np.float32)
     for var in range(VARIANTES):
-        cor = np.zeros((A, L, 3), np.float32)
-        alfa = np.zeros((A, L), np.float32)
-        densidade = [110, 150, 90, 130][var]
-        for _ in range(densidade):
-            x0 = rng.uniform(8, L - 8)
-            larg = rng.uniform(0.8, 2.6)
-            comp = rng.uniform(0.55, 1.0)
-            onda_a, onda_f, fase = rng.uniform(0, 3.5), rng.uniform(1, 4) * 2 * math.pi / A, rng.uniform(0, 6.3)
-            brilho = rng.uniform(0.6, 1.45)
-            fim = int(A * comp)
-            yy = ys[:fim]
-            t = yy / max(fim - 1, 1)
-            xc = x0 + onda_a * np.sin(yy * onda_f + fase) + (t ** 2) * rng.uniform(-6, 6)
-            # alfa: cheio na raiz, afina nos últimos 30 %
-            a_long = np.clip((1 - t) / 0.3, 0, 1) ** 0.8
-            for dx in range(-3, 4):
-                xi = np.clip(np.round(xc + dx).astype(int), 0, L - 1)
-                peso = np.clip(1 - np.abs(xc + dx - np.round(xc + dx) - dx * 0 + 0) * 0 - np.abs(dx) / (larg + 0.5), 0, 1)
-                a = a_long * peso
-                tom = brilho * (0.75 + 0.25 * t)       # raiz mais escura
-                novo = np.maximum(alfa[yy, xi], a)
-                mistura = np.where(a > alfa[yy, xi], 1.0, 0.35)
-                for c in range(3):
-                    cor[yy, xi, c] = cor[yy, xi, c] * (1 - mistura * a) + tom * mistura * a
-                alfa[yy, xi] = novo
-        base = np.array([0.105, 0.072, 0.050], np.float32)   # castanho escuro; o jogo pode tingir
-        rgb = np.clip(cor * base[None, None, :] / np.maximum(alfa[..., None], 1e-3), 0, 1)
-        rgb = np.where(alfa[..., None] > 0.01, rgb, base[None, None, :])
-        img[:, var * L:(var + 1) * L, :3] = rgb
+        tom, alfa = np.full((A, L), .7, np.float32), np.zeros((A, L), np.float32)
+        tufos = rng.uniform(26, L - 26, 5)                                     # os fios se juntam em tufos na ponta
+        for k in range([125, 150, 110, 140][var]):
+            x0 = rng.uniform(12, L - 12); borda = abs(x0 / L - .5) * 2           # fio da beirada nasce mais tarde e acaba antes
+            ini, fim = A * (rng.uniform(0, .07) + .10 * borda ** 3), A * (rng.uniform(.62, 1.0) - .22 * borda ** 2)
+            t = np.clip((yy[:, 0] - ini) / (fim - ini), 0, 1); dentro = (yy[:, 0] >= ini) & (yy[:, 0] <= fim)
+            alvo = tufos[np.argmin(np.abs(tufos - x0))]
+            xc = x0 + rng.uniform(0, 3) * np.sin(yy[:, 0] * rng.uniform(1, 3) * 2 * math.pi / A + rng.uniform(0, 6.3)) + (alvo - x0) * .55 * t ** 2.5
+            meia = rng.uniform(2.0, 4.4) * np.clip((1 - t) / .45, 0, 1) ** .6 * np.clip(t / .03, 0, 1) * dentro
+            d = np.abs(xx - xc[:, None]); a = np.clip(meia[:, None] - d + .5, 0, 1)
+            brilho = rng.choice([rng.uniform(.45, .8), rng.uniform(.8, 1.15), rng.uniform(1.15, 1.75)], p=[.35, .45, .20])
+            luz = brilho * (.86 + .20 * t[:, None]) * (1 - .35 * np.clip(d / np.maximum(meia[:, None], .5), 0, 1) ** 2)
+            tom = tom * (1 - a) + luz * a; alfa = np.maximum(alfa, a)
+        tom /= tom[alfa > .5].mean()
+        quente = np.clip(tom[..., None], .3, 2.2) ** np.array([1.05, 1.0, .92])   # fio claro puxa para o dourado
+        img[:, var * L:(var + 1) * L, :3] = np.clip(COR_MEDIA * quente, 0, 1)
         img[:, var * L:(var + 1) * L, 3] = alfa
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
-    im = bpy.data.images.new("cabelo_mechas", L * VARIANTES, A, alpha=True)
-    im.pixels.foreach_set(img[::-1].ravel())   # Blender guarda de baixo para cima: raiz fica em v=1
-    im.filepath_raw = caminho
-    im.file_format = "PNG"
-    im.save()
+    Image.fromarray((img * 255 + .5).astype(np.uint8)).save(caminho)
     log("textura", caminho)
+
+
+def igualar_base(nome_fbx):
+    """
+    As texturas do MakeHuman vão do quase preto ao cinza claro: guarda a original em ArtSource e deixa a do jogo na cor das mechas.
+    Devolve o alfa (de baixo para cima, como a UV) para as mechas só nascerem onde há cabelo.
+    """
+    jogo = os.path.join(HAIR, nome_fbx + ".fbm"); fonte = os.path.join(FONTE, nome_fbx + ".fbm"); os.makedirs(fonte, exist_ok=True)
+    arq = next(f for f in os.listdir(jogo) if f.endswith("_diffuse.png")); original = os.path.join(fonte, arq)
+    if not os.path.isfile(original): shutil.copy2(os.path.join(jogo, arq), original)
+    a = np.asarray(Image.open(original).convert("RGBA").resize((1024, 1024), Image.LANCZOS)).astype(np.float32) / 255
+    lum = a[..., :3].mean(-1); cheio = a[..., 3] > .5; rel = (lum - lum[cheio].mean()) / (lum[cheio].std() + 1e-4)
+    a[..., :3] = np.clip(COR_MEDIA * (.86 + .20 * np.clip(rel, -2, 2.5))[..., None], 0, 1)      # um pouco mais escura: é a sombra entre as mechas
+    Image.fromarray((a * 255 + .5).astype(np.uint8)).save(os.path.join(jogo, arq))
+    return a[::-1, :, 3]
 
 
 # ----------------------------------------------------------------------------- mechas
 
-def amostrar(bm, n, centro, rng):
-    """Pontos na superfície externa da base, proporcional à área."""
+def tem_cabelo(f, p, uv, alfa):
+    """A textura da base é opaca no ponto p da face f? (a malha do MakeHuman tem abas transparentes na testa e na têmpora)"""
+    ls = f.loops
+    for k in range(1, len(ls) - 1):
+        q = barycentric_transform(p, ls[0].vert.co, ls[k].vert.co, ls[k + 1].vert.co, *(l[uv].uv.to_3d() for l in (ls[0], ls[k], ls[k + 1])))
+        if k == len(ls) - 2 or intersect_point_tri(p, ls[0].vert.co, ls[k].vert.co, ls[k + 1].vert.co): break
+    A = alfa.shape[0]; x, y = int((q.x % 1) * A) % A, int((q.y % 1) * A) % A
+    return alfa[max(y - 6, 0):y + 7, max(x - 6, 0):x + 7].mean() > .5
+
+
+def amostrar(bm, n, centro, rng, alfa):
+    """Pontos na superfície externa da base, proporcional à área, só onde a textura tem cabelo."""
+    uv = bm.loops.layers.uv.active
     faces = [f for f in bm.faces if f.normal.dot((f.calc_center_median() - centro).normalized()) > 0.15]
     areas = np.array([f.calc_area() for f in faces])
-    escolha = rng.choice(len(faces), size=n, p=areas / areas.sum())
+    escolha = rng.choice(len(faces), size=n * 3, p=areas / areas.sum())
     pts = []
     for i in escolha:
         f = faces[i]
@@ -106,7 +121,9 @@ def amostrar(bm, n, centro, rng):
         a, b = sorted(rng.random(2))
         tri = (vs[0], vs[1 + int(rng.integers(0, len(vs) - 2))], vs[2 + int(rng.integers(0, len(vs) - 2)) if len(vs) > 3 else 2])
         p = tri[0] * a + tri[1] * (b - a) + tri[2] * (1 - b)
+        if not tem_cabelo(f, p, uv, alfa): continue
         pts.append((p, f.normal.copy()))
+        if len(pts) == n: break
     return pts
 
 
@@ -131,7 +148,7 @@ def direcao(estilo, p, n, M, rng):
     return d.normalized()
 
 
-def gerar_mechas(base, estilo, M, rng):
+def gerar_mechas(base, estilo, M, rng, alfa):
     dg = bpy.context.evaluated_depsgraph_get()
     bm = bmesh.new()
     bm.from_mesh(base.data)
@@ -139,19 +156,26 @@ def gerar_mechas(base, estilo, M, rng):
     bm.normal_update()
     bvh = BVHTree.FromBMesh(bm)
     centro = M["cabeca"]
-    raizes = amostrar(bm, estilo["n"], centro, rng)
+    raizes = amostrar(bm, estilo["n"], centro, rng, alfa)
+    bm.faces.ensure_lookup_table(); uv_base = bm.loops.layers.uv.active
 
     saida = bmesh.new()
     uv = saida.loops.layers.uv.new("UVMap")
     normais = []
-    S = 5
+    S = 3 if estilo["fluxo"] == "afro" else 5
     for p, n in raizes:
         comp = rng.uniform(*estilo["comp"])
         larg = rng.uniform(*estilo["larg"])
         var = int(rng.integers(0, VARIANTES))
-        torcao = rng.normal(0, 0.35 if estilo["fluxo"] != "afro" else 1.0)
+        torcao = rng.normal(0, 0.18 if estilo["fluxo"] != "afro" else 1.0)
         caminho = []
         q, nq = p.copy(), n.copy()
+        # A mecha não passa da beirada do cabelo: encurta até a ponta cair em cima dele (só no curto; no comprido a ponta sobra mesmo).
+        if estilo["fluxo"] in ("curto", "rabo"):
+            for _ in range(4):
+                fim = bvh.find_nearest(p + direcao(estilo["fluxo"], p, n, M, rng) * comp * .8)
+                if fim[0] is None or tem_cabelo(bm.faces[fim[2]], fim[0], uv_base, alfa): break
+                comp *= .62
         passo = comp / S
         for i in range(S + 1):
             t = i / S
@@ -173,7 +197,7 @@ def gerar_mechas(base, estilo, M, rng):
             tang = (caminho[min(i + 1, S)][0] - caminho[max(i - 1, 0)][0]).normalized()
             lado = tang.cross(nn).normalized()
             lado = (lado * math.cos(torcao) + nn * math.sin(torcao)).normalized()
-            w = larg * (1 - 0.45 * i / S)
+            w = larg * np.interp(i / S, (0, .2, .6, .8, 1), (.70, 1, .92, .75, .45))         # nasce e acaba fina: sem canto quadrado
             a = saida.verts.new(c - lado * w / 2)
             b = saida.verts.new(c + lado * w / 2)
             normais += [nn, nn]
@@ -255,11 +279,14 @@ def processar(nome_fbx, img, mat):
     base = next(o for o in bpy.data.objects if o.type == "MESH")
     estilo_nome = nome_fbx.split("_")[-1]
     estilo = ESTILOS[estilo_nome]
-    rng = np.random.default_rng(abs(hash(nome_fbx)) % 2**32)
+    rng = np.random.default_rng(zlib.crc32(nome_fbx.encode()))
     img = bpy.data.images.load(TEX, check_existing=True)
     mat = material_mechas(img)
+    alfa = igualar_base(nome_fbx)
+    for i in bpy.data.images:                       # a base passa a apontar para a textura do jogo
+        if i.name.split(".")[0].endswith("_diffuse"): i.filepath = os.path.join(HAIR, nome_fbx + ".fbm", os.path.basename(i.filepath.replace("\\", "/")))
     M = medidas(rig)
-    mechas = gerar_mechas(base, estilo, M, rng)
+    mechas = gerar_mechas(base, estilo, M, rng, alfa)
     mechas.data.materials.append(mat)
     # a base fica um tico para dentro, para as mechas cobrirem
     for v in base.data.vertices:
@@ -279,7 +306,7 @@ def processar(nome_fbx, img, mat):
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     nomes = args or sorted(f[:-4] for f in os.listdir(HAIR) if f.startswith("Cabelo_") and f.endswith(".fbx"))
-    desenhar_textura(TEX)
+    if not args or not os.path.isfile(TEX): desenhar_textura(TEX)
     for n in nomes:
         processar(n, None, None)
     log("FIM_OK")

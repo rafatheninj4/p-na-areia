@@ -124,7 +124,7 @@ namespace PeNaAreia.Visual
                     Color? cor = null;
                     if (n.StartsWith("Uniforme")) cor = corUniforme;
                     else if (n.EndsWith(".body")) cor = pele;
-                    else if (r.name == "Cabelo" && aparencia.corCabelo != 0) cor = Hex(aparencia.corCabelo);
+                    else if (r.name == "Cabelo" && aparencia.corCabelo != 0) cor = TingirCabelo(Hex(aparencia.corCabelo));
                     if (cor == null) continue;
                     var bloco = new MaterialPropertyBlock();
                     r.GetPropertyBlock(bloco, i);
@@ -135,6 +135,12 @@ namespace PeNaAreia.Visual
                 if (r is SkinnedMeshRenderer s) s.updateWhenOffscreen = true;
             }
         }
+
+        /// <summary>Cor média das texturas de cabelo (COR_MEDIA em Tools/Blender/gerar_cabelos.py).</summary>
+        static readonly Color CorMediaCabelo = new Color(66f / 255f, 45f / 255f, 32f / 255f);
+
+        /// <summary>A textura já é castanha e a cor multiplica: divide pela média para o cabelo sair na cor pedida, até loiro.</summary>
+        static Color TingirCabelo(Color c) => new Color(c.r / CorMediaCabelo.r, c.g / CorMediaCabelo.g, c.b / CorMediaCabelo.b, 1f);
 
         static Color Hex(uint rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
     }
