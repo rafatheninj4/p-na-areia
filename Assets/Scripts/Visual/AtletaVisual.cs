@@ -28,14 +28,14 @@ namespace PeNaAreia.Visual
         AparenciaAtleta montada;
         Color corMontada;
         bool montado;
-        RenderTexture uniformePintado;
+        readonly List<RenderTexture> pinturas = new List<RenderTexture>();
 
         void Awake() => Montar();
 
         void Update()
         {
             if (!montado || !aparencia.Equals(montada)) Montar();
-            else if (corMontada != corUniforme || (uniformePintado && !uniformePintado.IsCreated())) AplicarCores();
+            else if (corMontada != corUniforme || pinturas.Exists(p => !p || !p.IsCreated())) AplicarCores();
         }
 
         /// <summary>Remonta o atleta. Chame depois de trocar a aparência (menu de personalização, online).</summary>
@@ -116,7 +116,7 @@ namespace PeNaAreia.Visual
         {
             corMontada = corUniforme;
             if (!Modelo) return;
-            PintarUniformePronto();
+            PintarAtletaPronto();
             Color pele = Hex(TonsDePele.Multiplicadores[Mathf.Clamp(aparencia.tomPele, 0, TonsDePele.Quantidade - 1)]);
             foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
             {
@@ -140,56 +140,76 @@ namespace PeNaAreia.Visual
             }
         }
 
-        void OnDestroy() => SoltarUniforme();
+        void OnDestroy() => SoltarPinturas();
 
-        void SoltarUniforme()
+        void SoltarPinturas()
         {
-            if (!uniformePintado) return;
-            uniformePintado.Release();
-            Apagar(uniformePintado);
-            uniformePintado = null;
+            foreach (RenderTexture p in pinturas)
+            {
+                if (!p) continue;
+                p.Release();
+                Apagar(p);
+            }
+            pinturas.Clear();
         }
 
         /// <summary>
-        /// Atletas prontos têm a roupa na mesma textura da pele. A máscara diz onde é pano: o tecido principal recebe a cor da
-        /// dupla e a onda recebe a cor de detalhe, mantendo dobras e costuras.
+        /// Atletas prontos têm roupa, pele e cabelo nas mesmas texturas. As máscaras dizem o que é cada coisa: o tecido principal
+        /// recebe a cor da dupla, a onda recebe a cor de detalhe e a pele recebe o tom escolhido, mantendo dobras e sombras.
         /// </summary>
-        void PintarUniformePronto()
+        void PintarAtletaPronto()
         {
-            SoltarUniforme();
+            SoltarPinturas();
             CatalogoAtletas.Cabelo item = catalogo ? catalogo.BuscarCabelo(aparencia.cabelo) : null;
             if (item == null || !item.AtletaPronto(aparencia.corpo) || !catalogo.shaderUniforme) return;
-            Texture2D mascara = item.Mascara(aparencia.corpo);
-            if (!mascara) return;
+            Texture2D[] mascaras = item.Mascaras(aparencia.corpo);
+            if (mascaras == null || mascaras.Length == 0) return;
+
+            var pintor = new Material(catalogo.shaderUniforme);
+            pintor.SetColor("_CorPrincipal", corUniforme);
+            pintor.SetColor("_CorDetalhe", CorDetalhe(corUniforme));
+            pintor.SetVector("_TomPele", FatorDaPele(aparencia.tomPele));
             foreach (Renderer r in Modelo.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (!mats[i] || !mats[i].name.StartsWith("Corpo") || !mats[i].HasProperty(MapaBaseId)) continue;
+                    if (!mats[i] || !mats[i].HasProperty(MapaBaseId)) continue;
                     Texture original = mats[i].GetTexture(MapaBaseId);
-                    if (!original) continue;
-                    if (!uniformePintado)
-                    {
-                        uniformePintado = new RenderTexture(original.width, original.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
-                        {
-                            name = "UniformePintado", useMipMap = true, autoGenerateMips = true, anisoLevel = 4, filterMode = FilterMode.Trilinear,
-                        };
-                        var pintor = new Material(catalogo.shaderUniforme);
-                        pintor.SetTexture("_Mascara", mascara);
-                        pintor.SetColor("_CorPrincipal", corUniforme);
-                        pintor.SetColor("_CorDetalhe", CorDetalhe(corUniforme));
-                        RenderTexture ativa = RenderTexture.active;
-                        Graphics.Blit(original, uniformePintado, pintor);
-                        RenderTexture.active = ativa;
-                        Apagar(pintor);
-                    }
+                    Texture2D mascara = System.Array.Find(mascaras, m => m && m.name.StartsWith(mats[i].name.Split(' ')[0] + "_"));
+                    if (!original || !mascara) continue;
                     var bloco = new MaterialPropertyBlock();
                     r.GetPropertyBlock(bloco, i);
-                    bloco.SetTexture(MapaBaseId, uniformePintado);
+                    bloco.SetTexture(MapaBaseId, Pintar(pintor, original, mascara));
                     r.SetPropertyBlock(bloco, i);
                 }
             }
+            Apagar(pintor);
+        }
+
+        RenderTexture Pintar(Material pintor, Texture original, Texture2D mascara)
+        {
+            var pintura = new RenderTexture(original.width, original.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB)
+            {
+                name = "Pintura_" + original.name, useMipMap = true, autoGenerateMips = true, anisoLevel = 4, filterMode = FilterMode.Trilinear,
+            };
+            pintor.SetTexture("_Mascara", mascara);
+            RenderTexture ativa = RenderTexture.active;
+            Graphics.Blit(original, pintura, pintor);
+            RenderTexture.active = ativa;
+            pinturas.Add(pintura);
+            return pintura;
+        }
+
+        /// <summary>Tom de pele (índice em TonsDePele) com que as texturas dos atletas prontos foram pintadas.</summary>
+        public const byte TomDoAtletaPronto = 3;
+
+        /// <summary>Quanto multiplicar a pele pintada (em luz linear) para ela chegar ao tom pedido.</summary>
+        static Vector4 FatorDaPele(byte tom)
+        {
+            Color alvo = Hex(TonsDePele.Multiplicadores[Mathf.Clamp(tom, 0, TonsDePele.Quantidade - 1)]).linear;
+            Color pintado = Hex(TonsDePele.Multiplicadores[TomDoAtletaPronto]).linear;
+            return new Vector4(alvo.r / pintado.r, alvo.g / pintado.g, alvo.b / pintado.b, 1f);
         }
 
         /// <summary>Detalhe que combina com a dupla: laranja sobre cores frias, dourado sobre cores quentes.</summary>

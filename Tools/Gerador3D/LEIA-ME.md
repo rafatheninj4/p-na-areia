@@ -13,5 +13,14 @@ Transforma a arte de um personagem em modelo com textura e esqueleto, sem custo,
 Os scripts de `piloto/` usam a pasta de trabalho `/opt/tsg` (`src` = repositório do TripoSG, `w` = pesos, `run` = estes arquivos).
 As posições das juntas, da linha do cabelo e do corte do pescoço são deste personagem: um novo precisa de novos números.
 
+## Atleta feminina (`atleta_f/`, pasta de trabalho `/opt/tsg/f`)
+
+Mesmas etapas, com três melhorias que valem para os próximos:
+- `ajusta.py` encaixa a silhueta da malha na arte antes de tudo, então o corpo sai com as proporções desenhadas.
+- `cabeca_cor.py` calcula sozinho o encaixe da cabeça no corpo (`encaixe.json`), porque o rosto é um recorte ampliado 3,5x da arte de frente.
+- O dourado das pontas do coque sai do relevo da malha (partes salientes).
+
+`*_mascara.png`: vermelho = cor da dupla, verde = detalhe, azul = pele. O jogo usa isso em `AtletaVisual.PintarAtletaPronto`.
+
 `gerar_3d.py` é a alternativa pelo TRELLIS.2 online, que exige Hugging Face PRO.
 Não usar o RMBG-1.4 que vem no exemplo do TripoSG: a licença dele não permite uso comercial.

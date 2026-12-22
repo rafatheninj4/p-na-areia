@@ -26,10 +26,11 @@ namespace PeNaAreia.EditorTools
             ("Braid01", 6, Raridade.Incomum, TipoDesbloqueio.Nivel, 3),
             ("Afro01", 7, Raridade.Raro, TipoDesbloqueio.Nivel, 6),
             ("Dreads", IdDreads, Raridade.Raro, TipoDesbloqueio.Inicial, 0),
+            ("Coque", IdCoque, Raridade.Raro, TipoDesbloqueio.Inicial, 0),
         };
 
-        /// <summary>Dreads: atleta pronto, feito pelo gerador de Tools/Gerador3D (por enquanto só no masculino).</summary>
-        public const ushort IdDreads = 8;
+        /// <summary>Atletas prontos, feitos pelo gerador de Tools/Gerador3D: Dreads (masculino) e Coque (feminino).</summary>
+        public const ushort IdDreads = 8, IdCoque = 9;
 
         [MenuItem("Pé na Areia/Atualizar catálogo de atletas")]
         public static CatalogoAtletas Atualizar()
@@ -65,14 +66,21 @@ namespace PeNaAreia.EditorTools
                 item.modeloMasculino = Modelo($"Hair/Cabelo_M_{c.nome}");
                 item.modeloFeminino = Modelo($"Hair/Cabelo_F_{c.nome}");
                 item.atletaMasculino = c.id == IdDreads ? Modelo("Base/Piloto_M") : null;
-                item.mascaraMasculino = c.id == IdDreads
-                    ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Characters/Base/Piloto_M.fbm/Corpo_mascara.png") : null;
+                item.mascarasMasculino = c.id == IdDreads ? Mascaras("Piloto_M") : null;
+                item.atletaFeminino = c.id == IdCoque ? Modelo("Base/Piloto_F") : null;
+                item.mascarasFeminino = c.id == IdCoque ? Mascaras("Piloto_F") : null;
             }
 
             EditorUtility.SetDirty(catalogo);
             AssetDatabase.SaveAssets();
             return catalogo;
         }
+
+        static Texture2D[] Mascaras(string atleta) => new[]
+        {
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Characters/Base/{atleta}.fbm/Corpo_mascara.png"),
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Characters/Base/{atleta}.fbm/Cabeca_mascara.png"),
+        };
 
         static GameObject Modelo(string relativo) =>
             AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/Characters/{relativo}.fbx");

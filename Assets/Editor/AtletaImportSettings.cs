@@ -18,7 +18,7 @@ namespace PeNaAreia.EditorTools
         // Versão 4: brilho da pele (suor e areia), trama do tecido, detalhes brancos e textura dos cabelos achada pelo nome.
         // Versão 6: atletas prontos do gerador 3D (Base/Piloto_*), com cor e relevo próprios.
         // Versão 7: máscara da cor do time nos atletas prontos.
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         /// <summary>Texturas "*_normal.png" dos atletas são mapas normais.</summary>
         void OnPreprocessTexture()

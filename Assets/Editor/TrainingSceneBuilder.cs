@@ -79,7 +79,7 @@ namespace PeNaAreia.EditorTools
             var scene = NewEnvironment(out BallBody ball);
 
             AthleteController athlete = CreateAthlete("Atleta", new Vector3(-4f, 0.05f, 0f), GetMaterial("Atleta", new Color(0.95f, 0.45f, 0.2f)), ball,
-                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 0), new Color(0.95f, 0.45f, 0.15f));
+                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, PeNaAreia.Visual.AtletaVisual.TomDoAtletaPronto), new Color(0.95f, 0.45f, 0.15f));
             CreateCamera(ball.transform, athlete.transform);
 
             var trainingGo = new GameObject("ModoTreino");
@@ -112,8 +112,8 @@ namespace PeNaAreia.EditorTools
             // Visual de cada atleta: corpo, cabelo (ID do catálogo) e tom de pele. A cor do uniforme é a da dupla.
             AparenciaAtleta[] looks =
             {
-                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 0), new AparenciaAtleta(CorpoBase.Feminino, 2, 2),
-                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 3), new AparenciaAtleta(CorpoBase.Feminino, 6, 6),
+                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, PeNaAreia.Visual.AtletaVisual.TomDoAtletaPronto), new AparenciaAtleta(CorpoBase.Feminino, CatalogoAtletasBuilder.IdCoque, 2),
+                new AparenciaAtleta(CorpoBase.Masculino, CatalogoAtletasBuilder.IdDreads, 6), new AparenciaAtleta(CorpoBase.Feminino, CatalogoAtletasBuilder.IdCoque, 5),
             };
             Color[] teamColors = { new Color(0.15f, 0.4f, 0.95f), new Color(0.92f, 0.22f, 0.18f) };
 

@@ -47,6 +47,7 @@ def cor_cabeca(f,V,N,base=None):
         cor_cabeca.t=cKDTree(V[fonte]) if base is None else base[0]; cor_cabeca.c=C[fonte] if base is None else base[1]
     d,i=cor_cabeca.t.query(V); k=ss(.11,.03,d)[:,None]*(z>-.42)[:,None]
     cab=cab*(1-k)+cor_cabeca.c[i]*k; wf=(ss(.25,.55,nz)*(z>-.3))[:,None]; cab=cab*(1-wf)+C*wf
+    mecha&=~orelha
     m=mecha[:,None].astype(float); out=out*(1-m)+cab*m
     return out,mecha
 if __name__=='__main__':

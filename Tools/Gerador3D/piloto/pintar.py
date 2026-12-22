@@ -1,5 +1,5 @@
 """Pinta as texturas do atleta: pele e cabelo vêm da arte; a roupa é uma cor lisa por região (principal, detalhe, branco),
-com as regiões da frente e das costas costuradas pelas laterais. Também grava Corpo_mascara.png (R principal, G detalhe) para a cor do time."""
+com as regiões da frente e das costas costuradas pelas laterais. Também grava Corpo_mascara.png (R principal, G detalhe, B pele) para a cor do time e o tom de pele."""
 import sys,os; sys.path.insert(0,'/opt/tsg/run')
 from cor import *; from cabeca_cor import *; import trimesh,scipy.sparse as sp
 from scipy.sparse.linalg import cg
@@ -27,12 +27,12 @@ def braco(P):
     return d
 da=braco(P0); pl=freq[:,2:].sum(1)
 # barra do calção, medida nas partes de frente e de costas
-xs=np.linspace(.03,.25,12); s=(pl>.6)&(nz>.6)&(Y<-.05)&(da>.09); hb=np.array([np.quantile(Y[s&(np.abs(ax-x)<.02)],.02) if (s&(np.abs(ax-x)<.02)).sum()>20 else np.nan for x in xs]); ok=~np.isnan(hb); barra=np.interp(ax,xs[ok],hb[ok]); print('barra',hb.round(3))
+xs=np.linspace(.03,.25,12); s=(pl>.6)&(nz>.6)&(Y<-.05)&(da>.09); hb=np.array([np.quantile(Y[s&(np.abs(ax-x)<.02)],.02) if (s&(np.abs(ax-x)<.02)).sum()>20 else np.nan for x in xs]); hb[:3]=np.nanmin(hb[1:5]); ok=~np.isnan(hb); barra=np.interp(ax,xs[ok],hb[ok]); print('barra',hb.round(3))
 conf=.06*ss(.3,.6,nz)*(1-freq[:,0]); val=(pl>.5).astype(float)
 lado=(ax<.235)&(Y>-.02)&(Y<.40)&(N0[:,0]*np.sign(X)>.15)&(da>.075)
 cal=(ax<.29)&(Y<.02)&(Y>barra+.012)&(da>.085)
 val[lado|cal]=1; conf[lado|cal]=.1
-nao=((Y<barra-.012)&(Y<-.1))|((ax>.24)&(da<.085)); val[nao]=0; conf[nao]=.1
+nao=((Y<barra-.012)&(Y<-.1))|((ax>.24)&(da<.085)); baixo=(N0[:,1]<-.3)&(Y>barra-.014)&(Y<barra+.03)&(ax<.29)&(da>.085); nao&=~baixo; val[nao]=0; conf[nao]=.1; val[baixo]=1; conf[baixo]=.3
 S=campo(val,conf)
 r=freq[:,3]/(freq[:,2]+freq[:,3]+1e-6); ca=.8*ss(.28,.6,nz)*(freq[:,2]+freq[:,3]>.6); T=campo(r,ca)
 # munhequeira: anel perfeito em volta do antebraço
@@ -57,16 +57,21 @@ def corpo(P,N):
     for L,(a,b_,t0,t1) in an.items():
         t,dd=seg(P,a,b_); u=(ss(t0-.006,t0+.006,t)*ss(t1+.006,t1-.006,t)*(dd<.085)*(P[:,0]*a[0]>0)); lin=1-.12*np.exp(-((np.minimum(t-t0,t1-t)-.03)/.008)**2)
         out=out*(1-u[:,None])+BRANCO*lin[:,None]*u[:,None]; R_*=1-u; G_*=1-u
-    return out,(m[:,0]<.5),np.c_[R_,G_]
+    punho=np.zeros(len(P))
+    for L,(a,b_,t0,t1) in an.items():
+        t,dd=seg(P,a,b_); punho=np.maximum(punho,ss(t0-.006,t0+.006,t)*ss(t1+.006,t1-.006,t)*(dd<.085)*(P[:,0]*a[0]>0))
+    return out,(m[:,0]<.5),np.c_[R_,G_,(1-m[:,0])*(1-punho)]
 def cabeca(P,N):
     Pl=(P-[0,DY,DZ])/K; C,mec=cor_cabeca(hf,Pl,N,base); p=hf.px(Pl); o=np.zeros(len(P))
     for cx,cy in((509,477),(734,476)): o=np.maximum(o,ss(1.1,.75,np.sqrt(((p[:,0]-cx)/62)**2+((p[:,1]-cy)/22)**2)))
-    o*=(N[:,2]>.1); C=C*(1+.32*o[:,None]); rosto=ss(.1,.5,N[:,2])*(~mec)*(Pl[:,1]<.42)
+    o*=(N[:,2]>.1)
+    # o branco do olho não pode cair no degrau da pálpebra
+    mx=C.max(1); deg=(o>0)&(np.abs(N[:,1])>.5)&((mx-C.min(1))/(mx+1e-6)<.4)&(mx>.35)&(p[:,1]>484); C[deg]=hf.med*.8; o[deg]=0; C=C*(1+.32*o[:,None]); rosto=ss(.1,.5,N[:,2])*(~mec)*(Pl[:,1]<.42)
     return C,mec,o,rosto
 for nome in('Corpo','Cabeca'):
     p=np.load(R+f'bk_pos_{nome}.npy'); nn=np.load(R+f'bk_nor_{nome}.npy'); m=p[...,3]>.5; m&=np.abs(p[...,:3]).sum(-1)>1e-6
     P=p[m][:,:3].astype(np.float64); N=nn[m][:,:3]*2-1; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9; livre=np.zeros(len(P)); suave=np.zeros(len(P)); M=None
-    if nome=='Cabeca': C,mec,livre,suave=cabeca(P,N); pele=~mec
+    if nome=='Cabeca': C,mec,livre,suave=cabeca(P,N); pele=~mec; mxc=C.max(1); M=np.c_[C*0][:,:3]; M[:,2]=pele*(1-livre)*ss(.22,.36,mxc)*ss(.2,.4,(mxc-C.min(1))/(mxc+1e-6))
     else: C,pele,M=corpo(P,N)
     k=ss(.06,.0,np.abs(P[:,1]-CY))[:,None]*pele[:,None]*(np.abs(P[:,0])<.13)[:,None]; C=C*(1-k)+hf.med*k
     C=np.where(pele[:,None],C.clip(0,1)**LUZ_PELE,C)
@@ -75,5 +80,5 @@ for nome in('Corpo','Cabeca'):
         im=np.zeros((2048,2048)+a.shape[1:],np.float32); im[m]=a; return im[i[0],i[1]]
     img=cheio(C.clip(0,1)); ao=np.load(R+f'bk_ao_{nome}.npy')[...,:1]; img=img*(1-.45*(1-ao)**1.2*(1-cheio(livre))[...,None])
     cv2.imwrite(R+f'{nome}_cor.png',(img[...,::-1]*255).round().astype(np.uint8))
-    if M is not None: cv2.imwrite(R+f'{nome}_mascara.png',cv2.resize((np.dstack([np.zeros((2048,2048)),cheio(M[:,1]),cheio(M[:,0])])*255).round().astype(np.uint8),(1024,1024),interpolation=cv2.INTER_AREA))
-    t=np.load(R+f'bk_tan_{nome}.npy')[...,:3]; s=cheio(np.maximum(suave*.45,livre*.9))[...,None]; t=t*(1-s)+np.array([.5,.5,1])*s; cv2.imwrite(R+f'{nome}_normal.png',(t[...,::-1]*255).clip(0,255).round().astype(np.uint8)); print(nome,m.mean())
+    if M is not None: cv2.imwrite(R+f'{nome}_mascara.png',cv2.resize((np.dstack([cheio(M[:,2]),cheio(M[:,1]),cheio(M[:,0])])*255).round().astype(np.uint8),(1024,1024),interpolation=cv2.INTER_AREA))
+    t=np.load(R+f'bk_tan_{nome}.npy')[...,:3]; t=np.where(t[...,2:]<.3,np.array([.5,.5,1]),t); s=cheio(np.maximum(suave*.45,livre*.9))[...,None]; t=t*(1-s)+np.array([.5,.5,1])*s; cv2.imwrite(R+f'{nome}_normal.png',(t[...,::-1]*255).clip(0,255).round().astype(np.uint8)); print(nome,m.mean())
