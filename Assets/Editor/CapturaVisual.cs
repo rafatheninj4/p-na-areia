@@ -130,6 +130,39 @@ namespace PeNaAreia.EditorTools
             cam.fieldOfView = 55f;
             Salvar(cam, "12_avenida.png");
 
+            // 17 e 18. Costas da dupla azul (confere alças e decote de trás)
+            for (int i = 0; i < 2 && i < atletas.Length; i++)
+            {
+                Transform a = atletas[i].transform;
+                Vector3 lado = (-a.forward + a.right * 0.35f).normalized;
+                cam.transform.position = a.position + lado * 2.1f + Vector3.up * 1.75f;
+                cam.transform.LookAt(a.position + Vector3.up * 1.3f);
+                cam.fieldOfView = 34f;
+                Salvar(cam, $"{17 + i}_costas_azul_{i + 1}.png");
+            }
+
+            // 19 e 20. Quem parou para ver o jogo, de perto; 21 a 23. quem senta e quem deita, a pessoa mais próxima da quadra
+            for (int i = 0; i < 2; i++)
+            {
+                cam.transform.position = new Vector3(i == 0 ? -6.8f : 6.6f, 1.7f, 4.6f);
+                cam.transform.LookAt(new Vector3(i == 0 ? -6.8f : 6.6f, 0.95f, 10.8f));
+                cam.fieldOfView = 44f;
+                Salvar(cam, $"{19 + i}_plateia_perto_{i + 1}.png");
+            }
+            string[] poses = { "BanhistaSentaF", "BanhistaSentaM", "BanhistaDeitaF" };
+            for (int i = 0; i < poses.Length; i++)
+            {
+                Transform perto = null;
+                foreach (Transform t in Object.FindObjectsByType<Transform>())
+                    if (t.name.StartsWith(poses[i]) && (!perto || t.position.sqrMagnitude < perto.position.sqrMagnitude)) perto = t;
+                if (!perto) { Debug.LogWarning("Pé na Areia: ninguém na pose " + poses[i]); continue; }
+                Vector3 alvo = perto.position + Vector3.up * (i == 2 ? 0.2f : 0.55f);
+                cam.transform.position = alvo + new Vector3(1.9f, 0.75f, 1.9f);
+                cam.transform.LookAt(alvo);
+                cam.fieldOfView = 42f;
+                Salvar(cam, $"{21 + i}_{poses[i].Substring(8).ToLowerInvariant()}.png");
+            }
+
             // 6. Close de comemoração (câmera de cinema): baixo, com o fundo desfocado
             var cinema = GameObject.Find("PosCinema")?.GetComponent<UnityEngine.Rendering.Volume>();
             if (cinema && atletas.Length > 1)
