@@ -9,7 +9,7 @@ Registre aqui a origem e a licença de todo asset importado no projeto.
 | Clipes de animação humanoide (parado, andar, trote, sprint, pulo, dança) | `Assets/Art/Animacoes/UAL1_Standard.fbx` | [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (Standard), de Quaternius, baixado do itch.io oficial em 2026-12-10 | CC0 |
 | Clipes de animação humanoide da biblioteca 2 (comemorações, reações, idles) | `Assets/Art/Animacoes/UAL2_Standard.fbx` | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2) (Standard), de Quaternius, baixado do itch.io oficial em 2026-12-11 | CC0 |
 | Modelos do cenário: bola, rede, postes, coqueiros, guarda-sóis, cadeiras, quiosque, posto, prédios, morros, barcos | `Assets/Art/Ambiente/Modelos/` | Gerados por código (`Tools/Blender/ambiente/modelos.py`) | Próprios do projeto |
-| Banhistas | `Assets/Art/Ambiente/Modelos/Banhista*.fbx` | Gerados por código (`Tools/Blender/ambiente/torcida.py`) a partir dos corpos base | Derivados de malha CC0 |
+| Banhistas | `Assets/Art/Ambiente/Modelos/Banhista*.fbx` | Gerados por código (`Tools/Blender/ambiente/torcida.py`) a partir de `Piloto_M.fbx` e `Piloto_F.fbx` | Derivados dos dois atletas desta lista (arte do Canva + TripoSG) |
 | Texturas do cenário | `Assets/Art/Ambiente/Texturas/` | Geradas por código (`Tools/Blender/ambiente/texturas.py`) | Próprias do projeto |
 | Areia, céu, mar e pegadas | `Assets/Art/Ambiente/Shaders/` | Shaders próprios (`PeNaAreia/Areia`, `Ceu`, `Mar`, `Carimbo`) | Próprios do projeto |
 | Uniformes (top, biquíni, short), trama do tecido, relevo e brilho da pele | `Assets/Art/Characters/Base/` | Gerados por código (`Tools/Blender/acabar_atletas.py`, `realce_corpo.py`) | Próprios do projeto |
